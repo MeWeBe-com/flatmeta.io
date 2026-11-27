@@ -11,8 +11,15 @@ export function RegionHero({ flag, kicker, title, intro, stats, mapHref, bg }: {
         <div className="text-sm font-semibold text-[var(--color-teal)] uppercase tracking-widest">{kicker}</div>
         <h1 className="text-4xl md:text-6xl font-bold mt-2 flex items-center gap-4"><span>{flag}</span>{title}</h1>
         <p className="muted max-w-2xl mt-3 text-lg">{intro}</p>
+        {/* A counter that reads 0 ("0 plots · 0 cells owned") tells a visitor the place is empty, so zeros are left
+            out and replaced by the offer. Numbers are never rounded up or invented. */}
+        {stats.find((s) => s.label === 'plots')?.value === 0 && (
+          <p className="mt-4 inline-flex rounded-full px-3 py-1 text-sm font-semibold bg-[rgb(45_226_196/.15)] text-[var(--color-teal)]" data-testid="region-first-claim">
+            Nobody has claimed land in {title} yet. Your first plot is free.
+          </p>
+        )}
         <div className="flex flex-wrap gap-6 mt-6">
-          {stats.map((s) => (
+          {stats.filter((s) => s.value > 0).map((s) => (
             <div key={s.label}>
               <div className="font-display text-3xl font-bold">{compact(s.value)}</div>
               <div className="text-xs muted uppercase tracking-wide">{s.label}</div>

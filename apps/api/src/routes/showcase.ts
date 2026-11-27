@@ -47,7 +47,7 @@ export default async function showcaseRoutes(app: App) {
         await quietly(emailAdmins(templates.adminClaimReview(stripText(req.body.orgName, 100), req.body.email.toLowerCase(), plot.title)));
         return { requestId: request!.id, status: 'manual_review', message: `Your email isn't at ${new URL(plot.showcase.website).hostname}, so our team will verify your claim by hand (usually within 2 working days).` };
       }
-      const devCode = await issueCode(req.body.email, 'claim', request!.id, plot.showcase.brand);
+      const devCode = await issueCode(req.body.email, 'claim', request!.id, plot.showcase.brand, req.ip);
       return { requestId: request!.id, status: 'pending_email', message: `We sent a 6-digit code to ${req.body.email}.`, ...(devCode ? { devCode } : {}) };
     },
   );

@@ -13,18 +13,21 @@ import { sendCodeEmail } from '../lib/mail.js';
 import { findOrCreateUser, userCount } from '../lib/users.js';
 import { unlock } from '../game/engine.js';
 import { privateUser } from './views.js';
+import { codeMailAllowed } from '../lib/caps.js';
 
 const CODE_TTL_MIN = 15;
 const MAX_ATTEMPTS = 5;
 
 /** Issues a 6-digit code by email. Returns the code only in dev when no SMTP is configured. */
-export async function issueCode(email: string, purpose: 'login' | 'claim', ref?: string, orgName?: string): Promise<string | undefined> {
+export async function issueCode(email: string, purpose: 'login' | 'claim', ref?: string, orgName?: string, ip?: string): Promise<string | undefined> {
   const normal = email.trim().toLowerCase();
   const recent = await db
     .select({ id: schema.loginCodes.id })
     .from(schema.loginCodes)
     .where(and(eq(schema.loginCodes.email, normal), gt(schema.loginCodes.createdAt, new Date(Date.now() - 15 * 60_000))));
   if (recent.length >= 5) throw tooMany('Too many codes requested for this email. Wait 15 minutes and try again.');
+  // Daily caps (lib/caps.ts): over the per-IP or site-wide cap nothing is stored or sent, and the caller still says ok.
+  if (!(await codeMailAllowed(normal, ip))) return undefined;
   const code = sixDigitCode();
   await db.insert(schema.loginCodes).values({
     email: normal,
@@ -86,7 +89,7 @@ export default async function authRoutes(app: App) {
       },
     },
     async (req) => {
-      const devCode = await issueCode(req.body.email, 'login');
+      const devCode = await issueCode(req.body.email, 'login', undefined, undefined, req.ip);
       return { ok: true, ...(devCode ? { devCode } : {}) };
     },
   );

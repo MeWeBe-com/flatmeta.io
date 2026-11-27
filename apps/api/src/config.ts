@@ -175,6 +175,13 @@ const schema = z.object({
   INDEXNOW_ENDPOINT: z.string().url().default('https://api.indexnow.org/indexnow'),
   // Sign-in endpoints per IP per minute. Keep the default in production; the CI test stack signs in many players from one IP.
   AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(1000).default(10),
+  // Daily caps on sign-in / claim code e-mails (playbook: stop bots using the code form to e-mail strangers). The
+  // per-minute limit alone allows ~14,000 mails a day from one IP. Over the per-address cap the visitor sees a 429;
+  // over the per-IP or site-wide cap the request answers ok but no mail is sent (so a script learns nothing).
+  // Each cap is multiplied by RATE_LIMIT_SCALE, which the CI test stack raises. 0 = no cap.
+  AUTH_CODES_PER_EMAIL_PER_DAY: z.coerce.number().int().min(0).max(100000).default(6),
+  AUTH_CODES_PER_IP_PER_DAY: z.coerce.number().int().min(0).max(100000).default(20),
+  AUTH_CODES_PER_DAY_TOTAL: z.coerce.number().int().min(0).max(1000000).default(300),
 });
 
 export type Config = z.infer<typeof schema>;
