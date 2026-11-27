@@ -85,7 +85,8 @@ export const config = {
     {
       // Pages only: not the API (proxied), static chunks, media, icons or prefetches.
       // QA3: /insights/<file>.html are articles with their own CSP (app/insights/[file]/route.ts), not app pages.
-      source: '/((?!api/|_next/static|_next/image|media/|icons/|favicon|sw.js|manifest.webmanifest|robots.txt|sitemap|insights/[^/]+html).*)',
+      // The plot badge (/p/<slug>/badge.svg) is an image embedded on other sites, with its own headers.
+      source: '/((?!api/|_next/static|_next/image|media/|icons/|favicon|sw.js|manifest.webmanifest|robots.txt|sitemap|insights/[^/]+html|p/[^/]+/badge\\.svg).*)',
       missing: [
         { type: 'header', key: 'next-router-prefetch' },
         { type: 'header', key: 'purpose', value: 'prefetch' },

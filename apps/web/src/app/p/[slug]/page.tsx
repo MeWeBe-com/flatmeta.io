@@ -10,6 +10,7 @@ import { LogoAdminToggle } from '@/components/plot/logo-admin';
 import { OpenHouses } from '@/components/plot/open-houses';
 import { PlotMarket } from '@/components/plot/plot-market';
 import { ReportCustomHtml } from '@/components/plot/report-custom-html';
+import { EmbedBadge } from '@/components/plot/embed-badge';
 import { sandboxSrc } from '@/lib/sandbox';
 import { Guestbook } from '@/components/plot/guestbook';
 import { MiniMapLazy } from '@/components/plot/mini-map-lazy';
@@ -229,6 +230,8 @@ export default async function PlotPage({ params }: Params) {
             <PlotActions plot={p} />
             <OpenHouses plotId={p.id} canEdit={!!p.canEdit} />
             <PlotMarket plot={p} canEdit={!!p.canEdit} />
+            {/* Growth: the "Find us on FlatMeta" badge for the owner's own website. Live plots only (the badge is public-only). */}
+            {p.canEdit && p.status === 'active' && <EmbedBadge slug={p.slug} />}
             <div className="grid grid-cols-3 gap-2 text-center text-xs">
               <div className="surface py-3"><div className="font-display text-xl font-bold">{compact(p.likesCount)}</div><div className="muted">likes</div></div>
               <div className="surface py-3"><div className="font-display text-xl font-bold">{compact(p.visitsCount)}</div><div className="muted">visits</div></div>
