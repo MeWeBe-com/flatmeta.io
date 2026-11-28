@@ -33,10 +33,13 @@ export default async function funnelRoutes(app: App) {
       const since = new Date(Date.now() - (days - 1) * 86400_000);
       since.setUTCHours(0, 0, 0, 0);
       const dayList = Array.from({ length: days }, (_, i) => new Date(since.getTime() + i * 86400_000).toISOString().slice(0, 10));
-      const [visits, demo, claimStart, counts] = await Promise.all([
+      const [visits, demo, claimStart, signinShown, codeRequested, signinDone, counts] = await Promise.all([
         funnelEventTotal('visit', dayList),
         funnelEventTotal('demo_view', dayList),
         funnelEventTotal('claim_start', dayList),
+        funnelEventTotal('signin_shown', dayList),
+        funnelEventTotal('code_requested', dayList),
+        funnelEventTotal('signin_done', dayList),
         db.execute(sql`select
           (select count(*)::int from users where created_at >= ${since}) as signups,
           -- First value: the first land someone claimed, or a company page they verified, in the period.
@@ -63,9 +66,17 @@ export default async function funnelRoutes(app: App) {
         days,
         since: since.toISOString(),
         steps,
-        side: { demoViews: demo.total, claimStarts: claimStart.total },
-        series: dayList.map((d) => ({ day: d, visits: visits.byDay[d] ?? 0, demoViews: demo.byDay[d] ?? 0, claimStarts: claimStart.byDay[d] ?? 0 })),
-        note: 'Visitors are counted per day (a person on two days counts twice); Do Not Track and Global Privacy Control requests are not counted. The other steps come from the database.',
+        side: { demoViews: demo.total, claimStarts: claimStart.total, signinShown: signinShown.total, codeRequested: codeRequested.total, signinDone: signinDone.total },
+        series: dayList.map((d) => ({
+          day: d,
+          visits: visits.byDay[d] ?? 0,
+          demoViews: demo.byDay[d] ?? 0,
+          claimStarts: claimStart.byDay[d] ?? 0,
+          signinShown: signinShown.byDay[d] ?? 0,
+          codeRequested: codeRequested.byDay[d] ?? 0,
+          signinDone: signinDone.byDay[d] ?? 0,
+        })),
+        note: 'Visitors are counted per day (a person on two days counts twice), and only after a first tap, click, key or scroll, so crawlers that render pages are left out; Do Not Track and Global Privacy Control requests are not counted. Sign-ups, first value and paid come from the database.',
       };
     },
   );

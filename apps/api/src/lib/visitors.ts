@@ -52,7 +52,9 @@ export async function uniqueVisitors(plotId: string): Promise<{ today: number; w
  * R3f: site-wide funnel events, counted the same cookie-free way: one HyperLogLog per event per day of the daily
  * salted hashes, so a number is "unique people that day". Nothing about the person or the page is stored.
  */
-export const FUNNEL_EVENTS = ['visit', 'demo_view', 'claim_start'] as const;
+// signin_shown / code_requested / signin_done (28 Nov 2026): the steps between starting a claim and having an account,
+// so the funnel shows where people stop inside the sign-in box.
+export const FUNNEL_EVENTS = ['visit', 'demo_view', 'claim_start', 'signin_shown', 'code_requested', 'signin_done'] as const;
 export type FunnelEvent = (typeof FUNNEL_EVENTS)[number];
 
 export async function countFunnelEvent(event: FunnelEvent, hash: string, day = dayKey()) {

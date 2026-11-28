@@ -5,6 +5,7 @@ import { clearReferral, storedReferral } from '@/lib/referral';
 import { useEffect, useRef, useState } from 'react';
 import { Mail, Sparkles, CheckCircle2, AlertTriangle, Info } from 'lucide-react';
 import { ApiError, post } from '@/lib/api';
+import { track } from '@/lib/funnel';
 import { RARITY_COLOR } from '@/lib/format';
 import { GOOGLE_AUTH, PAID_CHECKOUT } from '@/lib/config';
 import { t } from '@/lib/i18n';
@@ -93,6 +94,7 @@ function SignInDialog() {
 
   useEffect(() => {
     if (signInOpen) {
+      track('signin_shown');
       setStep('email');
       setCode('');
       setError(null);
@@ -106,6 +108,7 @@ function SignInDialog() {
     try {
       const r = await post<{ devCode?: string }>('/auth/request-code', { email });
       setDevCode(r.devCode ?? null);
+      track('code_requested');
       setStep('code');
       setTimeout(() => codeRef.current?.focus(), 50);
     } catch (e) {
@@ -124,6 +127,8 @@ function SignInDialog() {
       const ref = storedReferral();
       const r = await post<{ user: Me; isNew: boolean; game?: GameResult }>('/auth/verify-code', { email, code: value, ...(countryHint?.length === 2 ? { countryHint } : {}), ...(ref ? { ref } : {}) });
       if (ref) clearReferral();
+      track('signin_done');
+      if (r.isNew) (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag?.('event', 'sign_up', { method: 'email' });
       toast({ kind: 'success', title: r.isNew ? t('auth.welcome') : t('auth.welcomeBack') });
       handleGame(r.game);
       onSignedIn();

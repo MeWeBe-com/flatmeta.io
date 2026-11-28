@@ -22,11 +22,14 @@ import { redis } from './lib/redis.js';
 import authPlugin from './plugins/auth.js';
 import { registerRoutes } from './routes/index.js';
 import { registerMcp } from './mcp/http.js';
+import { TRUSTED_PROXIES } from './lib/trust-proxy.js';
+
+const trustProxy = () => (config.TRUST_PROXY ? TRUSTED_PROXIES : false);
 
 export async function buildApp() {
   const app = Fastify({
     loggerInstance: logger,
-    trustProxy: config.TRUST_PROXY,
+    trustProxy: trustProxy(),
     bodyLimit: 2 * 1024 * 1024,
   }).withTypeProvider<ZodTypeProvider>();
 
@@ -151,7 +154,7 @@ export async function buildApp() {
 
 /** A minimal app that serves only /mcp (and /healthz); used when MCP_PORT is set. */
 export async function buildMcpApp() {
-  const app = Fastify({ loggerInstance: logger, trustProxy: config.TRUST_PROXY, bodyLimit: 2 * 1024 * 1024 });
+  const app = Fastify({ loggerInstance: logger, trustProxy: trustProxy(), bodyLimit: 2 * 1024 * 1024 });
   await app.register(cookie);
   await app.register(authPlugin);
   app.get('/healthz', async () => ({ ok: true, mcp: true }));
