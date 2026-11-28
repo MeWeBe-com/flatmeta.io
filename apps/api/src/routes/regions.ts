@@ -8,6 +8,7 @@ import { db, schema } from '../db/client.js';
 import type { Plot } from '../db/schema.js';
 import { notFound } from '../lib/errors.js';
 import { flagEmoji } from '../lib/geo.js';
+import { brandCities } from '../companies/cities.js';
 import { lngLatToCell } from '../lib/grid.js';
 import { recordAction } from '../game/engine.js';
 import { top } from '../game/leaderboards.js';
@@ -117,7 +118,7 @@ export async function sitemapRoutes(app: App) {
     const cached = await redis.get(cacheKey).catch(() => null);
     if (cached) return JSON.parse(cached) as unknown;
     const lastmod = sql<string>`max(coalesce(${schema.plots.lastEditedAt}, ${schema.plots.publishedAt}, ${schema.plots.createdAt}))`;
-    const [plots, countries, regions, users, orgs, brandCountries] = await Promise.all([
+    const [plots, countries, regions, users, orgs, brandCountries, cities] = await Promise.all([
       db
         .select({
           slug: schema.plots.slug,
@@ -140,6 +141,8 @@ export async function sitemapRoutes(app: App) {
       db.select({ slug: schema.organizations.slug, updatedAt: schema.organizations.updatedAt }).from(schema.organizations).limit(10000),
       // G12: /brands/<cc> pages for countries with reserved company land.
       db.select({ code: schema.plots.countryCode, lastmod }).from(schema.plots).where(and(publicShowcase(), sql`${schema.plots.countryCode} is not null`)).groupBy(schema.plots.countryCode),
+      // /brands/city/<slug> pages: cities with at least three public company plots.
+      brandCities(),
     ]);
     const iso = (d: string | Date | null) => (d ? new Date(d).toISOString() : null);
     const feed = {
@@ -149,11 +152,13 @@ export async function sitemapRoutes(app: App) {
       users,
       orgs,
       brandCountries: brandCountries.map((c) => c.code!),
+      brandCities: cities.map((c) => c.slug),
       // S2: lastmod per hub page (newest change among its plots).
       lastmod: {
         countries: Object.fromEntries(countries.map((c) => [c.code!, iso(c.lastmod)])),
         regions: Object.fromEntries(regions.filter((r) => r.lastmod).map((r) => [r.slug, iso(r.lastmod)])),
         brands: Object.fromEntries(brandCountries.map((c) => [c.code!, iso(c.lastmod)])),
+        brandCities: Object.fromEntries(cities.map((c) => [c.slug, c.lastmod])),
       },
     };
     await redis.set(cacheKey, JSON.stringify(feed), 'EX', 600).catch(() => undefined);

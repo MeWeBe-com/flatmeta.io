@@ -12,8 +12,10 @@ export interface SitemapFeed {
   orgs: { slug: string; updatedAt: string }[];
   /** G12: countries with reserved company land (/brands/<cc>). */
   brandCountries?: string[];
+  /** Cities with at least three companies (/brands/city/<slug>). */
+  brandCities?: string[];
   /** S2: the newest content change among each hub page's plots. */
-  lastmod?: { countries: Record<string, string | null>; regions: Record<string, string | null>; brands: Record<string, string | null> };
+  lastmod?: { countries: Record<string, string | null>; regions: Record<string, string | null>; brands: Record<string, string | null>; brandCities?: Record<string, string | null> };
 }
 
 /** S2: lastmod for pages that don't come from data = the build time. */

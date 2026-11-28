@@ -14,6 +14,7 @@ import { onDomain } from '../companies/safe-fetch.js';
 import { registrableDomain } from '../services/showcase-claim.js';
 import { stripText } from '../lib/markdown.js';
 import { badRequest, notFound } from '../lib/errors.js';
+import { brandCities, cityWhere } from '../companies/cities.js';
 
 /** G12: the /brands directory (reserved company land), and the admin trigger for the company-land job. */
 export default async function brandRoutes(app: App) {
@@ -24,7 +25,7 @@ export default async function brandRoutes(app: App) {
       schema: {
         tags: ['showcase'],
         summary: 'Companies with land reserved for them on FlatMeta',
-        querystring: z.object({ country: z.string().regex(/^[A-Za-z]{2}$/).optional(), q: z.string().max(80).optional(), page: z.coerce.number().int().min(1).max(500).default(1) }),
+        querystring: z.object({ country: z.string().regex(/^[A-Za-z]{2}$/).optional(), q: z.string().max(80).optional(), city: z.string().trim().max(80).optional(), page: z.coerce.number().int().min(1).max(500).default(1) }),
       },
     },
     async (req) => {
@@ -32,6 +33,8 @@ export default async function brandRoutes(app: App) {
       const where: SQL[] = [publicShowcase()];
       if (req.query.country) where.push(eq(P.countryCode, req.query.country.toUpperCase()));
       if (req.query.q) where.push(ilike(P.title, `%${req.query.q.replace(/[%_\\]/g, '')}%`));
+      // /brands/city/<slug>: the city as the company's showcase records it (trimmed, any case), in that city's own country.
+      if (req.query.city) where.push(cityWhere(req.query.city));
       const per = 48;
       const rows = await db
         .select({ slug: P.slug, title: P.title, countryCode: P.countryCode, thumbUrl: P.thumbUrl, sector: sql<string>`${P.showcase}->>'sector'`, city: sql<string>`${P.showcase}->>'city'`, source: sql<string | null>`${P.showcase}->>'source'`, showcase: P.showcase })
@@ -56,6 +59,13 @@ export default async function brandRoutes(app: App) {
         countries: countries.filter((c) => c.code).map((c) => ({ code: c.code!, name: countryName(c.code!), count: c.n })),
       };
     },
+  );
+
+  // /brands/city/<slug>: cities with enough public company plots for their own page, grouped by name only.
+  app.get(
+    '/v1/brands/cities',
+    { config: { rateLimit: { max: 120, timeWindow: '1 minute' } }, schema: { tags: ['showcase'], summary: 'Cities with at least three companies with reserved land' } },
+    async () => ({ cities: (await brandCities()).map(({ slug, name, count, countries }) => ({ slug, name, count, countries })) }),
   );
 
   // Admin: run the job now (dry run by default), for one country or the normal daily plan.

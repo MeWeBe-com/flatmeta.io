@@ -8,6 +8,7 @@ import { heuristicModeration } from '../src/ai/moderation.js';
 import { heuristicIntent } from '../src/ai/search.js';
 import { emailMatchesWebsite } from '../src/services/showcase-claim.js';
 import { proceduralSvg } from '../src/ai/image/procedural.js';
+import { citySlug } from '../src/companies/cities.js';
 
 const prices = { S: 2500, A: 900, B: 400, C: 200, O: 100 };
 
@@ -99,5 +100,17 @@ describe('ai fallbacks', () => {
     const svg = proceduralSvg({ seed: 'x', motif: 'city' });
     expect(svg.startsWith('<svg')).toBe(true);
     expect(svg).not.toContain('<text');
+  });
+});
+
+describe('city slugs (/brands/city/<slug>)', () => {
+  it('lowercases, strips accents and turns everything else into single dashes', () => {
+    expect(citySlug('São Paulo')).toBe('sao-paulo');
+    expect(citySlug('Zürich')).toBe('zurich');
+    expect(citySlug('  Mexico City ')).toBe('mexico-city');
+    expect(citySlug('Saint-Jean-sur-Richelieu')).toBe('saint-jean-sur-richelieu');
+    expect(citySlug('Washington, D.C.')).toBe('washington-d-c');
+    expect(citySlug('Montréal')).toBe(citySlug('MONTREAL'));
+    expect(citySlug('???')).toBe('');
   });
 });

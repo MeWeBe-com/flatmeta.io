@@ -52,7 +52,10 @@ export const reservedLabel = (company: string) => `Reserved for ${company}, not 
 export function entryFor(c: CompanyFact, country: string): ShowcaseEntry {
   const art = artFor(c.industry);
   const slug = slugify(c.name);
-  const city = nearestCity(c.lat!, c.lng!, 40)?.city.name ?? c.hqName ?? '';
+  // The nearest featured city only when it is in the company's own country: Malmö and Lund are within 40 km of
+  // Copenhagen, and "next to its headquarters in Copenhagen" was false for Swedish firms (28 Nov 2026).
+  const near = nearestCity(c.lat!, c.lng!, 40);
+  const city = (near && near.city.country === country.toUpperCase() ? near.city.name : null) ?? c.hqName ?? '';
   const where = city ? ` in ${city}` : '';
   const description = [
     `**${reservedLabel(c.name)}.**`,

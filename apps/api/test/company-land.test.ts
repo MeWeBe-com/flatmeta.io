@@ -2,13 +2,15 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { and, eq, inArray } from 'drizzle-orm';
 import { db, pool, schema } from '../src/db/client.js';
-import { closeRedis } from '../src/lib/redis.js';
+import { closeRedis, redis } from '../src/lib/redis.js';
 import { config } from '../src/config.js';
 import { parseCompanies } from '../src/companies/wikidata.js';
 import { artFor, processCountry, runCompanyLand } from '../src/companies/land.js';
 import { setTxtResolver } from '../src/services/dns-verify.js';
 import { takedownSla } from '../src/jobs/maintenance.js';
 import { slugify } from '../src/lib/slug.js';
+import { citySlug } from '../src/companies/cities.js';
+import { SITEMAP_VERSION_KEY } from '../src/lib/indexing.js';
 import type { App } from '../src/app.js';
 import { getApp, login } from './helpers.js';
 
@@ -95,6 +97,42 @@ describe('company land from Wikidata (G12)', () => {
     } finally {
       config.SHOWCASE_REQUIRE_LOCATION_CHECK = prev;
     }
+  });
+
+  it('/brands/city/<slug>: cities with three or more companies, grouped by name; ?city= lists them; sitemap has the slug', async () => {
+    const listed = json(await app.inject({ url: '/v1/brands?country=CA' })).brands as { slug: string }[];
+    expect(listed.length).toBeGreaterThanOrEqual(3);
+    const name = `Zzorich ${Date.now().toString(36)}`; // unique per run (the test database is kept between runs)
+    const slug = citySlug(name);
+    expect(slug).toMatch(/^zzorich-[a-z0-9]+$/);
+    const setCity = async (plotSlug: string, city: string) => {
+      const [p] = await db.select().from(schema.plots).where(eq(schema.plots.slug, plotSlug));
+      await db.update(schema.plots).set({ showcase: { ...p!.showcase!, city } }).where(eq(schema.plots.id, p!.id));
+    };
+    const picked = listed.slice(0, 3).map((b) => b.slug);
+    // Spelled three ways: trimmed and case-insensitive, it is one city.
+    await setCity(picked[0]!, name);
+    await setCity(picked[1]!, ` ${name.toUpperCase()} `);
+    await setCity(picked[2]!, name);
+    const cities = json(await app.inject({ url: '/v1/brands/cities' })).cities as { slug: string; name: string; count: number; countries: string[] }[];
+    expect(cities.find((c) => c.slug === slug)).toEqual({ slug, name, count: 3, countries: ['CA'] });
+    expect(cities.every((c) => c.count >= 3)).toBe(true);
+    const inCity = json(await app.inject({ url: `/v1/brands?city=${encodeURIComponent(` ${name.toLowerCase()} `)}` })).brands as { slug: string }[];
+    expect(inCity.map((b) => b.slug).sort()).toEqual([...picked].sort());
+    await redis.incr(SITEMAP_VERSION_KEY()); // the feed is cached; a direct database edit doesn't drop it
+    const feed = json(await app.inject({ url: '/v1/sitemap' }));
+    expect(feed.brandCities).toContain(slug);
+    expect(feed.lastmod.brandCities[slug]).toMatch(/^\d{4}-/);
+    // A featured city lists only plots in its own country: Canadian plots labelled "Copenhagen" (DK) are left out,
+    // the way Malmö and Lund firms were labelled Copenhagen by the 40 km nearest-city rule.
+    for (const s of picked) await setCity(s, 'Copenhagen');
+    const cph = json(await app.inject({ url: '/v1/brands?city=Copenhagen' })).brands as { slug: string }[];
+    expect(cph.some((b) => picked.includes(b.slug))).toBe(false);
+    for (const s of picked) await setCity(s, name);
+    // Two companies are not enough for a page.
+    await setCity(picked[2]!, 'Elsewhere');
+    expect((json(await app.inject({ url: '/v1/brands/cities' })).cities as { slug: string }[]).some((c) => c.slug === slug)).toBe(false);
+    expect((await app.inject({ url: `/v1/brands?city=${'x'.repeat(81)}` })).statusCode).toBe(400);
   });
 
   it('the daily job is off in tests unless forced, and the admin trigger is admins-only and dry by default', async () => {
