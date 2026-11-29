@@ -13,7 +13,7 @@ import { sendCodeEmail } from '../lib/mail.js';
 import { findOrCreateUser, userCount } from '../lib/users.js';
 import { unlock } from '../game/engine.js';
 import { privateUser } from './views.js';
-import { codeMailAllowed } from '../lib/caps.js';
+import { assertGuessesLeft, codeMailAllowed, recordWrongGuess } from '../lib/caps.js';
 
 const CODE_TTL_MIN = 15;
 const MAX_ATTEMPTS = 5;
@@ -63,11 +63,20 @@ export async function consumeCode(email: string, code: string, purpose: 'login' 
     .limit(1);
   if (!row) return false;
   if (row.attempts >= MAX_ATTEMPTS) return false;
+  // Per-address daily cap on wrong codes, across all IPs (lib/caps.ts). Checked before the code is compared.
+  await assertGuessesLeft('code', normal);
   const ok = safeEqual(row.codeHash, hashToken(`${normal}:${code.trim()}`));
   await db
     .update(schema.loginCodes)
     .set(ok ? { consumedAt: sql`now()` } : { attempts: sql`${schema.loginCodes.attempts} + 1` })
     .where(eq(schema.loginCodes.id, row.id));
+  if (!ok && (await recordWrongGuess('code', normal))) {
+    // Day's allowance used up: void every open code for this address (any purpose), so none can be guessed later today.
+    await db
+      .update(schema.loginCodes)
+      .set({ attempts: MAX_ATTEMPTS })
+      .where(and(eq(schema.loginCodes.email, normal), isNull(schema.loginCodes.consumedAt)));
+  }
   return ok;
 }
 
@@ -136,8 +145,11 @@ export default async function authRoutes(app: App) {
       },
     },
     async (req, reply) => {
-      const [u] = await db.select().from(schema.users).where(eq(schema.users.email, req.body.email.trim().toLowerCase()));
+      const normal = req.body.email.trim().toLowerCase();
+      await assertGuessesLeft('password', normal); // per-address daily cap on wrong passwords, across all IPs
+      const [u] = await db.select().from(schema.users).where(eq(schema.users.email, normal));
       const ok = await verifyPassword(req.body.password, u?.passwordHash);
+      if (!ok) await recordWrongGuess('password', normal);
       if (!u || !ok || u.bannedAt) throw badRequest('Email or password is wrong. You can always sign in with an emailed code instead.');
       await createSession(u.id, req, reply);
       return { user: privateUser(u), isNew: false };

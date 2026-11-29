@@ -182,6 +182,12 @@ const schema = z.object({
   AUTH_CODES_PER_EMAIL_PER_DAY: z.coerce.number().int().min(0).max(100000).default(6),
   AUTH_CODES_PER_IP_PER_DAY: z.coerce.number().int().min(0).max(100000).default(20),
   AUTH_CODES_PER_DAY_TOTAL: z.coerce.number().int().min(0).max(1000000).default(300),
+  // Wrong guesses per address per UTC day (OTP attempt cap). MAX_ATTEMPTS=5 per code is not enough on its own:
+  // with 6 codes a day that is still 30 guesses, spread over as many IPs as an attacker likes. After this many
+  // wrong codes for one address in a UTC day, every open code for it is voided and no code is accepted until midnight.
+  // Wrong passwords get their own cap; the emailed code still works for the real owner. Not scaled by RATE_LIMIT_SCALE.
+  AUTH_WRONG_CODES_PER_EMAIL_PER_DAY: z.coerce.number().int().min(1).max(1000).default(5),
+  AUTH_WRONG_PASSWORDS_PER_EMAIL_PER_DAY: z.coerce.number().int().min(1).max(1000).default(10),
 });
 
 export type Config = z.infer<typeof schema>;
