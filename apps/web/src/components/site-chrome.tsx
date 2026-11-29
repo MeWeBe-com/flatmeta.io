@@ -160,7 +160,7 @@ export function SiteFooter() {
         <div className="md:col-span-2 space-y-3">
           <Logo />
           <p className="muted max-w-sm">{t('app.tagline')}. {t('footer.made')}</p>
-          <p className="text-xs muted">A <a className="underline" href="https://mewebe.com" data-inline-link>MeWeBe</a> product.</p>
+          <p className="text-xs muted">A <a className="underline" href="https://mewebe.com" data-inline-link>MeWeBe</a> product · <a className="underline" href="https://mewebe.com/network?utm_source=flatmeta&utm_medium=footer" data-inline-link>Part of the MeWeBe network</a></p>
         </div>
         <div className="grid gap-2">
           <Link href="/explore" className="tap muted hover:text-[var(--text)]">{t('nav.explore')}</Link>
