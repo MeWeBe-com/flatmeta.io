@@ -28,7 +28,10 @@ test('/sitemap.xml is the index of pages, plots, companies and insights, and eve
   expect(validate(xml, 'siteindex.xsd')).toMatchObject({ ok: true });
   const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!);
   const paths = locs.map((l) => new URL(l).pathname);
-  expect(paths).toEqual(expect.arrayContaining(['/sitemap-pages.xml', '/sitemap-plots.xml', '/sitemap-companies.xml', '/sitemap-insights.xml']));
+  expect(paths).toEqual(expect.arrayContaining(['/sitemap-pages.xml', '/sitemap-plots.xml', '/sitemap-companies.xml']));
+  // The insights child is listed only when it has at least one article (an empty child is a Search Console error).
+  const insightsHasArticles = /<loc>/.test(await (await request.get('/sitemap-insights.xml')).text());
+  expect(paths.includes('/sitemap-insights.xml')).toBe(insightsHasArticles);
   expect(paths).not.toContain('/sitemap.xml'); // never itself
   expect(paths).not.toContain('/sitemap-index.xml');
   for (const loc of locs) {

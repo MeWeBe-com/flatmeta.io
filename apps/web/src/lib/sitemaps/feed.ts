@@ -62,7 +62,9 @@ export async function sitemapIndex() {
     { loc: abs('/sitemap-pages.xml'), lastmod: pagesLastmod },
     ...paged('/sitemap-plots.xml', people.length).map((loc, i) => ({ loc, lastmod: newest(pageOf(people, i + 1).map((p) => p.updatedAt)) })),
     ...paged('/sitemap-companies.xml', companies.length).map((loc, i) => ({ loc, lastmod: newest(pageOf(companies, i + 1).map((p) => p.updatedAt)) })),
-    { loc: abs('/sitemap-insights.xml'), lastmod: newest(articles.map((a) => a.lastmod)) },
+    // Only when there is at least one article: an empty child sitemap is reported as an error by Search Console
+    // ("Success (1 error)" on 27 Nov 2026, when the insights folder was empty).
+    ...(articles.length ? [{ loc: abs('/sitemap-insights.xml'), lastmod: newest(articles.map((a) => a.lastmod)) }] : []),
   ];
   const row = (m: (typeof maps)[number]) => `  <sitemap><loc>${xmlEscape(m.loc)}</loc>${m.lastmod ? `<lastmod>${m.lastmod}</lastmod>` : ''}</sitemap>`;
   return xmlResponse(`<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${maps.map(row).join('\n')}\n</sitemapindex>`);
