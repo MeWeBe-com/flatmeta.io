@@ -15,6 +15,16 @@ import { stripe } from './billing.js';
  * - Stripe Checkout with inline price_data: no product or price is created in Stripe.
  * - metadata test_purchase=true: the webhook records it as a test and never fulfils anything (no plan, land or
  *   credits). A refund in the Stripe dashboard is recorded the same way.
+ *
+ * TO REMOVE IT (after the owner's test purchase and refund), delete:
+ * - apps/api/src/services/test-checkout.ts (this file) and apps/api/src/routes/test-checkout.ts
+ * - its line in apps/api/src/routes/index.ts (import + testCheckoutRoutes in the list)
+ * - the three "isTestPurchase" blocks and their import in apps/api/src/services/billing.ts (handleStripeEvent)
+ * - the "testCheckout" field in apps/api/src/routes/admin.ts (payments-status)
+ * - apps/api/scripts/test-checkout-url.ts and the "test-checkout:url" line in apps/api/package.json
+ * - apps/web/src/app/checkout/test/ and the TEST_CHECKOUT_PATH line in apps/web/src/components/cookie-notice.tsx
+ * - apps/api/test/test-checkout.test.ts and apps/web/test/e2e/test-checkout.spec.ts
+ * Then: grep -rn "test-checkout\|test_purchase\|TestPurchase\|TEST_CHECKOUT" apps/ should find nothing.
  */
 export const TEST_PURCHASE_CENTS = 100;
 export const TEST_PURCHASE_CURRENCY = 'usd';
@@ -40,7 +50,8 @@ export function testCheckoutTokenOk(token: string): boolean {
   return got.length === want.length && timingSafeEqual(got, want);
 }
 
-const META = { test_purchase: 'true', kind: 'live_test' } as const;
+// On the Checkout Session AND the PaymentIntent (payment_intent_data.metadata), so either shows it in Stripe.
+const META = { test_purchase: 'true', venture: 'flatmeta', kind: 'live_test' } as const;
 
 export async function createTestCheckout(): Promise<string> {
   const page = `${publicSiteUrl()}${testCheckoutPath()}`;

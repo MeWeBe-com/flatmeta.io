@@ -93,8 +93,8 @@ describe('hidden live test checkout', () => {
     expect(args.mode).toBe('payment');
     expect(args.line_items).toEqual([{ quantity: 1, price_data: expect.objectContaining({ currency: 'usd', unit_amount: 100 }) }]);
     expect(args.line_items![0]!.price).toBeUndefined();
-    expect(args.metadata).toMatchObject({ test_purchase: 'true' });
-    expect(args.payment_intent_data?.metadata).toMatchObject({ test_purchase: 'true' });
+    expect(args.metadata).toMatchObject({ test_purchase: 'true', venture: 'flatmeta' });
+    expect(args.payment_intent_data?.metadata).toMatchObject({ test_purchase: 'true', venture: 'flatmeta' });
     expect(args.customer).toBeUndefined();
     expect(args.client_reference_id).toBeUndefined();
     expect(args.success_url).toContain(`${tc.testCheckoutPath()}?result=paid`);

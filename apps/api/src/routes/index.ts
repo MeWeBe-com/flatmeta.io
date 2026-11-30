@@ -3,6 +3,7 @@ import adminRoutes from './admin.js';
 import aiRoutes from './ai.js';
 import authRoutes from './auth.js';
 import billingRoutes from './billing.js';
+import testCheckoutRoutes from './test-checkout.js'; // hidden live test purchase: delete with services/test-checkout.ts
 import liveRoutes from './live.js';
 import chatRoutes from './chat.js';
 import clanRoutes from './clans.js';
@@ -23,7 +24,7 @@ import brandRoutes from './brands.js';
 import askRoutes from './ask.js';
 
 export async function registerRoutes(app: App) {
-  for (const r of [authRoutes, meRoutes, plotRoutes, regionRoutes, sitemapRoutes, socialRoutes, chatRoutes, clanRoutes, emailRoutes, marketplaceRoutes, searchRoutes, orgRoutes, billingRoutes, aiRoutes, showcaseRoutes, adminRoutes, liveRoutes, sandboxRoutes, openHouseRoutes, growthRoutes, brandRoutes, askRoutes, funnelRoutes]) {
+  for (const r of [authRoutes, meRoutes, plotRoutes, regionRoutes, sitemapRoutes, socialRoutes, chatRoutes, clanRoutes, emailRoutes, marketplaceRoutes, searchRoutes, orgRoutes, billingRoutes, aiRoutes, showcaseRoutes, adminRoutes, liveRoutes, sandboxRoutes, openHouseRoutes, growthRoutes, brandRoutes, askRoutes, funnelRoutes, testCheckoutRoutes]) {
     await r(app);
   }
 }
