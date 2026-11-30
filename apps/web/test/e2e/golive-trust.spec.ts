@@ -81,3 +81,13 @@ test('phones: a new guest sees the offer card with Claim and Sign in; it goes on
   await expect(page.getByRole('dialog', { name: 'Claim land' })).toBeVisible();
   await expect(card).toHaveCount(0);
 });
+
+test('/ links to the MeWeBe network in the server HTML and in the map credits', async ({ page, request }) => {
+  // Replaces the nginx sub_filter badge (nginx.ssl.conf_mwbbadge).
+  const html = await (await request.get('/')).text();
+  expect(html).toContain('href="https://mewebe.com/network?utm_source=flatmeta&amp;utm_medium=badge"');
+  await page.goto('/');
+  await page.keyboard.press('Shift'); // the map starts on the first interaction (QA4)
+  await page.getByRole('button', { name: 'Map data credits' }).click({ timeout: 30_000 });
+  await expect(page.getByRole('note').getByRole('link', { name: 'Part of the MeWeBe network' })).toHaveAttribute('href', 'https://mewebe.com/network?utm_source=flatmeta&utm_medium=badge');
+});

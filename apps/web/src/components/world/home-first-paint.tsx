@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { t } from '@/lib/i18n';
 import { MIN_EXPLORERS_SHOWN } from '@/lib/social-proof';
+import { MEWEBE_NETWORK_BADGE_URL } from '@/lib/config';
 
 type Stats = { plots: number; showcase: number; countries: number; explorers: number } | null;
 
@@ -44,6 +45,10 @@ export function HomeFirstPaint({ stats, behind = false }: { stats: Stats; behind
             </nav>
             )}
             <p className="mt-6 text-xs muted" role="status">Loading the live map…</p>
+            {/* MeWeBe network link on / (replaces the nginx sub_filter badge, nginx.ssl.conf_mwbbadge). In the server HTML. */}
+            <p className="mt-3 text-xs muted">
+              <a className="underline" href={MEWEBE_NETWORK_BADGE_URL} data-testid="mewebe-network-link">Part of the MeWeBe network</a>
+            </p>
           </div>
         </div>
     </div>

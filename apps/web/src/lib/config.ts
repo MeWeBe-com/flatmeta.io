@@ -34,3 +34,6 @@ export const COMPANY_COUNTRY = process.env.NEXT_PUBLIC_COMPANY_COUNTRY || 'Unite
 /** S4: FlatMeta's own profiles elsewhere (comma-separated URLs), listed as `sameAs` in the site-wide Organization JSON-LD. */
 export const SAME_AS = (process.env.NEXT_PUBLIC_SAME_AS ?? '').split(',').map((s) => s.trim()).filter((s) => /^https:\/\//.test(s));
 export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || `hello@${PRODUCTION_DOMAIN}`;
+
+/** The MeWeBe network hub, tagged for the link on the / map page (the site footer uses utm_medium=footer). */
+export const MEWEBE_NETWORK_BADGE_URL = 'https://mewebe.com/network?utm_source=flatmeta&utm_medium=badge';
