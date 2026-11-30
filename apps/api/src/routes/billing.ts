@@ -60,10 +60,13 @@ export default async function billingRoutes(app: App) {
     };
   });
 
-  app.get('/v1/features', { schema: { tags: ['billing'], summary: 'Public feature switches (paid checkout, free land allowance)' } }, async () => ({
+  app.get('/v1/features', { schema: { tags: ['billing'], summary: 'Public feature switches (paid checkout, free land allowance, Google sign-in)' } }, async () => ({
     paidCheckout: paidCheckout(),
     freeLandCells: config.FREE_LAND_CELLS,
     appEnv: config.APP_ENV,
+    // 30 Nov 2026: the sign-in box shows "Continue with Google" from this, at runtime: true exactly when the API has
+    // registered /v1/auth/google (both keys set), so a key change needs no web rebuild.
+    googleAuth: !!(config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET),
   }));
 
   app.post(

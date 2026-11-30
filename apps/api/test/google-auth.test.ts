@@ -36,6 +36,17 @@ const callback = (q: string, cookie?: string) => app.inject({ url: `/v1/auth/goo
 const reason = (res: { headers: Record<string, unknown> }) => new URL(res.headers.location as string).searchParams.get('reason');
 
 describe('Google sign-in', () => {
+  it('/v1/features says whether Google sign-in is on (the sign-in box reads it at runtime)', async () => {
+    expect(JSON.parse((await app.inject({ url: '/v1/features' })).body).googleAuth).toBe(true);
+    const secret = config.GOOGLE_CLIENT_SECRET;
+    config.GOOGLE_CLIENT_SECRET = undefined;
+    try {
+      expect(JSON.parse((await app.inject({ url: '/v1/features' })).body).googleAuth).toBe(false);
+    } finally {
+      config.GOOGLE_CLIENT_SECRET = secret;
+    }
+  });
+
   it('sends Google the redirect URI built from the canonical site', async () => {
     const { res, loc } = await start();
     expect(res.statusCode).toBe(302);

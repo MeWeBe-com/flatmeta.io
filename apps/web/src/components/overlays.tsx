@@ -7,7 +7,8 @@ import { Mail, Sparkles, CheckCircle2, AlertTriangle, Info } from 'lucide-react'
 import { ApiError, post } from '@/lib/api';
 import { track } from '@/lib/funnel';
 import { RARITY_COLOR } from '@/lib/format';
-import { GOOGLE_AUTH, PAID_CHECKOUT } from '@/lib/config';
+import { PAID_CHECKOUT } from '@/lib/config';
+import { useGoogleAuth } from '@/lib/features';
 import { t } from '@/lib/i18n';
 import type { GameResult, Me } from '@/lib/types';
 import { useGame, useSession } from './providers';
@@ -91,6 +92,8 @@ function SignInDialog() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const codeRef = useRef<HTMLInputElement>(null);
+  // Shown when the API has Google sign-in configured (runtime, /api/v1/features): no web rebuild for key changes.
+  const googleAuth = useGoogleAuth();
 
   useEffect(() => {
     if (signInOpen) {
@@ -152,7 +155,7 @@ function SignInDialog() {
         >
           {/* C1: one tap with Google comes first when it is on; it returns to this page, where a plot drawn before
               signing in reopens (lib/claim-draft.ts). */}
-          {GOOGLE_AUTH && (
+          {googleAuth && (
             <>
               <a href={googleHref()} className="btn-primary w-full btn-lg">
                 {t('auth.google')}
@@ -166,7 +169,7 @@ function SignInDialog() {
           </label>
           <input id="si-email" type="email" required autoComplete="email" className="input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
           {error && <p className="text-sm text-[var(--color-coral)]">{error}</p>}
-          <button className={clsx('w-full', GOOGLE_AUTH ? 'btn-ghost' : 'btn-primary btn-lg')} disabled={busy || !email}>
+          <button className={clsx('w-full', googleAuth ? 'btn-ghost' : 'btn-primary btn-lg')} disabled={busy || !email}>
             {busy ? <Spinner /> : <Mail size={18} />} {t('auth.sendCode')}
           </button>
           <p className="text-xs muted text-center">By continuing you agree to our <Link className="underline" href="/legal/terms">Terms</Link> and <Link className="underline" href="/legal/privacy">Privacy policy</Link>.</p>
