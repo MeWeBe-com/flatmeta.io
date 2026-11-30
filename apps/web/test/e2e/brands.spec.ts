@@ -41,7 +41,7 @@ test('brands by city: index links every city, the city page lists its companies,
   await expect(page.getByRole('heading', { level: 2, name: 'Browse by city' })).toBeVisible();
   await expect(list.getByRole('link')).toHaveCount(cities.length);
   const city = cities[0]!;
-  await list.getByRole('link', { name: new RegExp(`^${city.name.replace(/[.*+?^${}()|[\]\]/g, '\$&')} · `) }).click();
+  await list.getByRole('link', { name: new RegExp(`^${city.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} · `) }).click();
   await expect(page).toHaveURL(new RegExp(`/brands/city/${city.slug}$`));
   await expect(page.getByRole('heading', { level: 1, name: `Companies in ${city.name} on FlatMeta` })).toBeVisible();
   await expect(page.getByTestId('brands-city-intro')).toHaveText(`${city.count} companies headquartered in or near ${city.name} have land reserved next to their headquarters on the FlatMeta map. Each plot is unclaimed until the company verifies it.`);
