@@ -3,7 +3,7 @@ import { attachReferrer } from '../services/referrals.js';
 import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { App } from '../app.js';
-import { config, devCodeEcho } from '../config.js';
+import { config, devCodeEcho, publicSiteUrl } from '../config.js';
 import { logger } from '../lib/logger.js';
 import { db, schema } from '../db/client.js';
 import { createSession, destroySession, requireUser } from '../lib/auth.js';
@@ -78,6 +78,30 @@ export async function consumeCode(email: string, code: string, purpose: 'login' 
       .where(and(eq(schema.loginCodes.email, normal), isNull(schema.loginCodes.consumedAt)));
   }
   return ok;
+}
+
+/** Google sends people back here; it must be one of the OAuth client's "Authorized redirect URIs". */
+export const googleRedirectUri = () => `${publicSiteUrl()}/api/v1/auth/google/callback`;
+
+/**
+ * Swaps a Google authorization code for an access token. On failure, `error` is Google's own code: invalid_client
+ * (the client ID and secret don't match), invalid_grant (the code is wrong, used or expired), redirect_uri_mismatch,
+ * unauthorized_client …, or "network". Used by the callback and by scripts/google-check.ts.
+ */
+export async function exchangeGoogleCode(code: string): Promise<{ ok: true; accessToken: string } | { ok: false; status: number; error: string; description?: string }> {
+  let res: Response;
+  try {
+    res = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ code, client_id: config.GOOGLE_CLIENT_ID ?? '', client_secret: config.GOOGLE_CLIENT_SECRET ?? '', redirect_uri: googleRedirectUri(), grant_type: 'authorization_code' }),
+    });
+  } catch {
+    return { ok: false, status: 0, error: 'network' };
+  }
+  const body = (await res.json().catch(() => ({}))) as { access_token?: string; error?: string; error_description?: string };
+  if (res.ok && body.access_token) return { ok: true, accessToken: body.access_token };
+  return { ok: false, status: res.status, error: String(body.error ?? `http_${res.status}`).replace(/[^a-z_0-9]/gi, '').slice(0, 40), description: body.error_description?.slice(0, 200) };
 }
 
 export default async function authRoutes(app: App) {
@@ -191,7 +215,10 @@ export default async function authRoutes(app: App) {
 
   // ── Optional Google sign-in ──
   if (config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET) {
-    const redirectUri = `${config.APP_URL}/api/v1/auth/google/callback`;
+    // 30 Nov 2026: built from the canonical site (www.<domain> in production), not APP_URL. With APP_URL on the bare
+    // domain, Google sent people back to https://flatmeta.io/..., one extra 301 (Cloudflare) before the API saw them.
+    const site = publicSiteUrl();
+    const redirectUri = googleRedirectUri();
     app.get('/v1/auth/google', { schema: { tags: ['auth'], summary: 'Start Google sign-in', querystring: z.object({ next: z.string().optional() }) } }, async (req, reply) => {
       const state = randomToken(16);
       reply.setCookie('fm_oauth', `${state}|${req.query.next ?? '/'}`, { path: '/', httpOnly: true, sameSite: 'lax', secure: config.COOKIE_SECURE, maxAge: 600 });
@@ -209,27 +236,25 @@ export default async function authRoutes(app: App) {
 
     app.get(
       '/v1/auth/google/callback',
-      { schema: { hide: true, querystring: z.object({ code: z.string().optional(), state: z.string().optional() }) } },
+      { schema: { hide: true, querystring: z.object({ code: z.string().optional(), state: z.string().optional(), error: z.string().optional() }) } },
       async (req, reply) => {
         const [state, next] = (req.cookies.fm_oauth ?? '').split('|');
-        const fail = () => reply.redirect(`${config.APP_URL}/login?error=google`);
-        if (!req.query.code || !state || state !== req.query.state) return fail();
-        const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
-          method: 'POST',
-          headers: { 'content-type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams({
-            code: req.query.code,
-            client_id: config.GOOGLE_CLIENT_ID!,
-            client_secret: config.GOOGLE_CLIENT_SECRET!,
-            redirect_uri: redirectUri,
-            grant_type: 'authorization_code',
-          }),
-        });
-        if (!tokenRes.ok) return fail();
-        const tokens = (await tokenRes.json()) as { access_token?: string };
-        const infoRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { authorization: `Bearer ${tokens.access_token}` } });
+        // Every way this can fail says why: in the API log (pm2 logs) and as ?reason= on /login. Never a secret or a code.
+        const fail = (reason: string, detail?: Record<string, unknown>) => {
+          req.log.warn({ reason, ...detail }, 'google sign-in failed');
+          return reply.redirect(`${site}/login?error=google&reason=${encodeURIComponent(reason)}`);
+        };
+        if (req.query.error) return fail(`google_${req.query.error.replace(/[^a-z_]/gi, '').slice(0, 40)}`); // e.g. access_denied
+        if (!req.query.code) return fail('no_code');
+        if (!state) return fail('no_state_cookie');
+        if (state !== req.query.state) return fail('state_mismatch');
+        const token = await exchangeGoogleCode(req.query.code);
+        if (!token.ok) return fail(`token_${token.error}`, { status: token.status, description: token.description });
+        const infoRes = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { authorization: `Bearer ${token.accessToken}` } });
+        if (!infoRes.ok) return fail('userinfo', { status: infoRes.status });
         const info = (await infoRes.json()) as { email?: string; email_verified?: boolean; name?: string; picture?: string };
-        if (!info.email || !info.email_verified) return fail();
+        if (!info.email) return fail('no_email');
+        if (!info.email_verified) return fail('email_not_verified');
         const { user, isNew } = await findOrCreateUser(info.email, { displayName: info.name });
         if (isNew && info.picture) await db.update(schema.users).set({ avatarUrl: info.picture }).where(eq(schema.users.id, user.id));
         if (isNew && (await userCount()) <= 10_000) await unlock(user.id, 'founder');
@@ -237,7 +262,7 @@ export default async function authRoutes(app: App) {
         await createSession(user.id, req, reply);
         reply.clearCookie('fm_oauth', { path: '/' });
         const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
-        return reply.redirect(`${config.APP_URL}${safeNext}`);
+        return reply.redirect(`${site}${safeNext}`);
       },
     );
   }

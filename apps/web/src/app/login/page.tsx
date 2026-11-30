@@ -15,7 +15,7 @@ function LoginInner() {
   useEffect(() => {
     if (loading) return;
     if (me.user) router.replace(next.startsWith('/') ? next : '/dashboard');
-    else openSignIn(params.get('error') ? 'That sign-in didn’t work. Try the email code instead.' : undefined, () => router.replace(next));
+    else openSignIn(params.get('error') ? `That sign-in didn’t work${params.get('reason') ? ` (${params.get('reason')!.replace(/[^a-z_0-9]/gi, '').slice(0, 40)})` : ''}. Try the email code instead.` : undefined, () => router.replace(next));
   }, [loading, me.user, next, openSignIn, params, router]);
   return (
     <div className="min-h-[50vh] grid place-items-center text-center">
