@@ -10,6 +10,9 @@ import { sendEmail, templates } from '../email/index.js';
 import { safeUrl, stripText } from '../lib/markdown.js';
 import { uniqueSlug } from '../lib/slug.js';
 import { ownersFor, orgRole, plotView, publicOrg } from './views.js';
+import { consumeCode, issueCode } from './auth.js';
+import { emailMatchesWebsite } from '../services/showcase-claim.js';
+import { checkOrgDns, markOrgVerified, orgDomain, startOrgDns } from '../services/org-verify.js';
 
 async function slugExists(s: string) {
   const [hit] = await db.select({ id: schema.organizations.id }).from(schema.organizations).where(eq(schema.organizations.slug, s));
@@ -72,6 +75,67 @@ export default async function orgRoutes(app: App) {
       }
       const [org] = await db.update(schema.organizations).set(set).where(eq(schema.organizations.id, req.params.id)).returning();
       return { org: publicOrg(org!) };
+    },
+  );
+
+  // ── Verify any organisation (work-email code or DNS TXT), so the Business plan's "verified badge" can be earned. Paying never verifies. ──
+  async function orgForAdmin(userId: string, orgId: string) {
+    await requireOrgRole(userId, orgId, ['owner', 'admin']);
+    const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, orgId));
+    if (!org) throw notFound('Organisation');
+    return org;
+  }
+
+  app.post(
+    '/v1/orgs/:id/verify/email',
+    { config: { rateLimit: { max: 5, timeWindow: '10 minutes' } }, schema: { tags: ['orgs'], summary: 'Send a verification code to an address at the organisation’s website domain', params: z.object({ id: z.uuid() }), body: z.object({ email: z.email().max(200) }) } },
+    async (req) => {
+      const user = requireUser(req);
+      const org = await orgForAdmin(user.id, req.params.id);
+      if (org.verifiedAt) return { status: 'verified' };
+      const domain = orgDomain(org);
+      if (!emailMatchesWebsite(req.body.email, org.website!)) throw badRequest(`Use an address at ${domain}, or verify with a DNS record instead.`);
+      const devCode = await issueCode(req.body.email, 'claim', org.id, org.name, req.ip);
+      return { status: 'pending_email', message: `We sent a 6-digit code to ${req.body.email.toLowerCase()}.`, ...(devCode ? { devCode } : {}) };
+    },
+  );
+
+  app.post(
+    '/v1/orgs/:id/verify/code',
+    { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } }, schema: { tags: ['orgs'], summary: 'Confirm the emailed code and verify the organisation', params: z.object({ id: z.uuid() }), body: z.object({ email: z.email().max(200), code: z.string().regex(/^\d{6}$/) }) } },
+    async (req) => {
+      const user = requireUser(req);
+      const org = await orgForAdmin(user.id, req.params.id);
+      if (org.verifiedAt) return { status: 'verified' };
+      if (!emailMatchesWebsite(req.body.email, org.website ?? '')) throw badRequest('That address is not at the organisation’s domain');
+      const ok = await consumeCode(req.body.email, req.body.code, 'claim', org.id);
+      if (!ok) throw badRequest('That code is wrong or has expired');
+      await markOrgVerified(org.id);
+      return { status: 'verified' };
+    },
+  );
+
+  app.post(
+    '/v1/orgs/:id/verify/dns',
+    { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } }, schema: { tags: ['orgs'], summary: 'Get the DNS TXT record that verifies the organisation', params: z.object({ id: z.uuid() }) } },
+    async (req) => {
+      const user = requireUser(req);
+      const org = await orgForAdmin(user.id, req.params.id);
+      if (org.verifiedAt) return { status: 'verified' };
+      const { domain, record } = await startOrgDns(org);
+      return { status: 'pending_dns', domain, record, message: `Add this TXT record to ${domain}'s DNS, then press Check. DNS changes can take a few minutes.` };
+    },
+  );
+
+  app.post(
+    '/v1/orgs/:id/verify/dns/check',
+    { config: { rateLimit: { max: 10, timeWindow: '10 minutes' } }, schema: { tags: ['orgs'], summary: 'Check the DNS TXT record and verify the organisation', params: z.object({ id: z.uuid() }) } },
+    async (req) => {
+      const user = requireUser(req);
+      const org = await orgForAdmin(user.id, req.params.id);
+      if (org.verifiedAt) return { status: 'verified' };
+      if (!(await checkOrgDns(org))) throw badRequest(`We couldn't find the TXT record on ${orgDomain(org)} yet. DNS changes can take up to an hour; try again soon.`);
+      return { status: 'verified' };
     },
   );
 

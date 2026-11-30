@@ -25,7 +25,7 @@ const FEATURES = [
   { icon: Sparkles, title: 'Designed by AI in a minute', body: 'Describe your place; the AI Designer writes the copy and paints original artwork. Three options, one click.' },
   { icon: Bot, title: 'Readable by AI agents', body: 'Every plot is clean, structured data (schema.org LocalBusiness) and available over our MCP server, so assistants can recommend you.' },
   { icon: Clock, title: 'Hours, offers and "Open now"', body: 'Opening hours, a live open/closed badge, booking links and a featured offer that changes when you want.' },
-  { icon: BadgeCheck, title: 'Verified badge', body: 'A verified business or brand badge on your plot, your organisation page and everywhere you appear.' },
+  { icon: BadgeCheck, title: 'Verified badge, free', body: 'Prove you work there with an email at your domain or one DNS record, and a verified badge shows on your plot, your organisation page and everywhere you appear. Free on every plan; paying never verifies.' },
   { icon: Megaphone, title: 'Spotlight and Beacons', body: 'Glow brighter on the map and appear first in your city and country when it matters most.' },
   { icon: LineChart, title: 'Visits and likes', body: 'See how many explorers visit, like and sign your guestbook. Campaign analytics are coming next.' },
   { icon: Users, title: 'Team seats', body: 'Invite your team to edit plots for your organisation, with roles for owners, admins and editors.' },

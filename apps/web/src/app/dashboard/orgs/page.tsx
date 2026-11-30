@@ -5,7 +5,7 @@ import { PAID_CHECKOUT } from '@/lib/config';
 import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Building2, CreditCard, Mail, Plus, Trash2 } from 'lucide-react';
+import { BadgeCheck, Building2, CreditCard, Mail, Plus, Trash2 } from 'lucide-react';
 import { ApiError, api, del, post } from '@/lib/api';
 import type { Org } from '@/lib/types';
 import { useGame, useSession } from '@/components/providers';
@@ -122,6 +122,7 @@ function OrgCard({ org }: { org: Org }) {
           </div>
         )}
       </div>
+      {admin && !org.verified && <VerifyOrg org={org} />}
       <div>
         <h3 className="text-sm font-semibold muted mb-2">Team</h3>
         <ul className="space-y-2">
@@ -143,6 +144,59 @@ function OrgCard({ org }: { org: Org }) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Verified badge for any organisation: a code to an address at its website's domain, or a DNS TXT record. Free on every plan. */
+function VerifyOrg({ org }: { org: Org }) {
+  const { refresh } = useSession();
+  const { toast } = useGame();
+  const [mode, setMode] = useState<'email' | 'dns'>('email');
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [sent, setSent] = useState(false);
+  const [dns, setDns] = useState<{ domain: string; record: { host: string; alsoAccepted: string; value: string } } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const domain = (() => { try { return org.website ? new URL(org.website).hostname.replace(/^www\./, '') : null; } catch { return null; } })();
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    try { await fn(); } catch (e) { toast({ kind: 'error', title: e instanceof ApiError ? e.message : 'Something went wrong, please try again' }); } finally { setBusy(false); }
+  };
+  const done = async () => { toast({ kind: 'success', title: `${org.name} is verified` }); await refresh(); };
+  if (!domain) return <p className="text-sm muted flex gap-2 items-center"><BadgeCheck size={16} /> Add your website to this organisation to get the verified badge.</p>;
+  return (
+    <div className="surface p-4 space-y-3 max-w-xl">
+      <div className="flex items-center gap-2 font-semibold"><BadgeCheck size={18} className="text-[var(--color-teal)]" /> Get the verified badge (free)</div>
+      <p className="text-sm muted">Prove you work at {domain}: we send a code to an address at {domain}, or you add one DNS record. Paying for a plan does not verify you.</p>
+      <div className="flex gap-2 text-sm">
+        <button className={mode === 'email' ? 'btn-primary btn-sm' : 'btn-ghost btn-sm'} onClick={() => setMode('email')}>Work email</button>
+        <button className={mode === 'dns' ? 'btn-primary btn-sm' : 'btn-ghost btn-sm'} onClick={() => setMode('dns')}>DNS record</button>
+      </div>
+      {mode === 'email' && !sent && (
+        <div className="flex gap-2">
+          <input className="input h-10" type="email" placeholder={`you@${domain}`} value={email} onChange={(e) => setEmail(e.target.value)} />
+          <button className="btn-primary h-10" disabled={busy || !email} onClick={() => void run(async () => { const r = await post<{ status: string; message?: string; devCode?: string }>(`/orgs/${org.id}/verify/email`, { email }); if (r.status === 'verified') return done(); setSent(true); toast({ kind: 'success', title: r.message ?? 'Code sent' }); if (r.devCode) console.info('Verification code:', r.devCode); })}>{busy && <Spinner />} Send code</button>
+        </div>
+      )}
+      {mode === 'email' && sent && (
+        <div className="flex gap-2">
+          <input className="input h-10 w-40" inputMode="numeric" maxLength={6} placeholder="6-digit code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
+          <button className="btn-primary h-10" disabled={busy || code.length !== 6} onClick={() => void run(async () => { await post(`/orgs/${org.id}/verify/code`, { email, code }); await done(); })}>{busy && <Spinner />} Verify</button>
+          <button className="btn-ghost h-10" onClick={() => { setSent(false); setCode(''); }}>Change address</button>
+        </div>
+      )}
+      {mode === 'dns' && !dns && (
+        <button className="btn-primary btn-sm" disabled={busy} onClick={() => void run(async () => { const r = await post<{ status: string; domain: string; record: { host: string; alsoAccepted: string; value: string } }>(`/orgs/${org.id}/verify/dns`, {}); if (r.status === 'verified') return done(); setDns({ domain: r.domain, record: r.record }); })}>{busy && <Spinner />} Show my DNS record</button>
+      )}
+      {mode === 'dns' && dns && (
+        <div className="space-y-2 text-sm">
+          <p>Add a <b>TXT</b> record on <code className="font-mono break-all select-all">{dns.record.host}</code> with the value:</p>
+          <code className="surface block p-3 font-mono break-all select-all">{dns.record.value}</code>
+          <p className="text-xs muted">A TXT record on {dns.record.alsoAccepted} itself works too. You can delete it once you’re verified.</p>
+          <button className="btn-primary btn-sm" disabled={busy} onClick={() => void run(async () => { await post(`/orgs/${org.id}/verify/dns/check`, {}); await done(); })}>{busy && <Spinner />} Check</button>
+        </div>
+      )}
     </div>
   );
 }

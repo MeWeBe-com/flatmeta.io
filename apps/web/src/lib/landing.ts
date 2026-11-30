@@ -35,7 +35,7 @@ export const FOR_PAGES: Landing[] = [
     cta: { label: 'Claim your spot free', href: '/?claim' },
     faq: [
       { q: 'Does this replace my Google Business Profile?', a: 'No. Keep it. FlatMeta is an extra place to be found, with structured data that AI assistants read and a map that people browse for fun.' },
-      { q: 'What does it cost?', a: 'Your first land is free. The Business plan adds the verified badge, offers, hours, team seats and analytics; prices are on the pricing page.' },
+      { q: 'What does it cost?', a: 'Your first land and the verified badge are free (you verify with an email at your domain or a DNS record). The Business plan adds offers, hours, team seats and analytics; prices are on the pricing page.' },
       { q: 'Do I need a website?', a: 'No. Your FlatMeta page has its own link you can share, with a cover, a description, a gallery and your contact and booking links.' },
     ],
   },
@@ -99,7 +99,7 @@ export const COMPARE_PAGES: Compare[] = [
     description: 'Google Business Profile puts you in Google Search and Maps. FlatMeta adds a designed page on a world map people explore, built for AI assistants. How they differ and why most businesses use both.',
     summary: 'Google Business Profile is the free listing behind your business in Google Search and Google Maps, and every local business should have one. FlatMeta is not a replacement: it is a designed page on a world map people explore for fun, written as structured data that AI assistants and agents read through our MCP server.',
     rows: [
-      { label: 'Price', flatmeta: 'First land free; Business plan for the verified badge and tools', other: 'Free' },
+      { label: 'Price', flatmeta: 'First land and verified badge free; Business plan for hours, offers and tools', other: 'Free' },
       { label: 'Where people see you', flatmeta: 'The FlatMeta world map, your page’s own link, AI assistants', other: 'Google Search and Google Maps' },
       { label: 'Design', flatmeta: 'Your own cover, story, gallery and optional custom HTML', other: 'A standard listing layout' },
       { label: 'AI agents', flatmeta: 'Open MCP server and llms.txt; agents can search and read your page', other: 'Used by Google’s own products' },
