@@ -43,6 +43,18 @@ describe('organisation verification (verified badge for any business, not only s
     expect(await verifiedAt(org.id)).toBeNull();
   });
 
+  it('an organisation whose website is a public mailbox provider cannot verify by email (DNS only)', async () => {
+    const { owner, org } = await newOrg('https://mail.google.com');
+    const res = await app.inject({ method: 'POST', url: `/v1/orgs/${org.id}/verify/email`, headers: owner.headers, payload: { email: 'anyone@gmail.com' } });
+    expect(res.statusCode).toBe(400);
+    expect(JSON.parse(res.body).error.message).toMatch(/DNS record/);
+    const gm = await newOrg('https://gmail.com');
+    expect((await app.inject({ method: 'POST', url: `/v1/orgs/${gm.org.id}/verify/email`, headers: gm.owner.headers, payload: { email: 'anyone@gmail.com' } })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: `/v1/orgs/${gm.org.id}/verify/code`, headers: gm.owner.headers, payload: { email: 'anyone@gmail.com', code: '123456' } })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'POST', url: `/v1/orgs/${gm.org.id}/verify/dns`, headers: gm.owner.headers })).statusCode).toBe(200);
+    expect(await verifiedAt(gm.org.id)).toBeNull();
+  });
+
   it('a wrong code does not verify', async () => {
     const { owner, org } = await newOrg('https://example-cafe.test');
     const res = await app.inject({ method: 'POST', url: `/v1/orgs/${org.id}/verify/code`, headers: owner.headers, payload: { email: 'boss@example-cafe.test', code: '000000' } });

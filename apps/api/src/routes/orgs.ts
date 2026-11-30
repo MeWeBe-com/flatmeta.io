@@ -12,7 +12,7 @@ import { uniqueSlug } from '../lib/slug.js';
 import { ownersFor, orgRole, plotView, publicOrg } from './views.js';
 import { consumeCode, issueCode } from './auth.js';
 import { emailMatchesWebsite } from '../services/showcase-claim.js';
-import { checkOrgDns, markOrgVerified, orgDomain, startOrgDns } from '../services/org-verify.js';
+import { assertWorkEmailDomain, checkOrgDns, markOrgVerified, orgDomain, startOrgDns } from '../services/org-verify.js';
 
 async function slugExists(s: string) {
   const [hit] = await db.select({ id: schema.organizations.id }).from(schema.organizations).where(eq(schema.organizations.slug, s));
@@ -94,6 +94,7 @@ export default async function orgRoutes(app: App) {
       const org = await orgForAdmin(user.id, req.params.id);
       if (org.verifiedAt) return { status: 'verified' };
       const domain = orgDomain(org);
+      assertWorkEmailDomain(org); // an address at gmail.com and the like proves nothing
       if (!emailMatchesWebsite(req.body.email, org.website!)) throw badRequest(`Use an address at ${domain}, or verify with a DNS record instead.`);
       const devCode = await issueCode(req.body.email, 'claim', org.id, org.name, req.ip);
       return { status: 'pending_email', message: `We sent a 6-digit code to ${req.body.email.toLowerCase()}.`, ...(devCode ? { devCode } : {}) };
@@ -108,6 +109,7 @@ export default async function orgRoutes(app: App) {
       const org = await orgForAdmin(user.id, req.params.id);
       if (org.verifiedAt) return { status: 'verified' };
       if (!emailMatchesWebsite(req.body.email, org.website ?? '')) throw badRequest('That address is not at the organisation’s domain');
+      assertWorkEmailDomain(org);
       const ok = await consumeCode(req.body.email, req.body.code, 'claim', org.id);
       if (!ok) throw badRequest('That code is wrong or has expired');
       await markOrgVerified(org.id);

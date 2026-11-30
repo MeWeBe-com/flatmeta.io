@@ -47,6 +47,27 @@ export async function checkOrgDns(org: Organization): Promise<boolean> {
   return true;
 }
 
+/**
+ * Public mailbox providers: anyone can open an address there, so an address at one proves nothing about an
+ * organisation whose "website" is that provider (an organisation called "Gmail" with website gmail.com must not be
+ * verifiable by any @gmail.com address). The email route refuses these domains; a DNS record still works (only the
+ * real owner can add one). Registrable domains, as registrableDomain() returns them.
+ */
+export const PUBLIC_MAIL_DOMAINS = new Set([
+  'gmail.com', 'googlemail.com', 'google.com', 'outlook.com', 'hotmail.com', 'hotmail.co.uk', 'live.com', 'msn.com', 'microsoft.com',
+  'yahoo.com', 'yahoo.co.uk', 'ymail.com', 'aol.com', 'icloud.com', 'me.com', 'mac.com', 'apple.com', 'proton.me', 'protonmail.com',
+  'pm.me', 'gmx.com', 'gmx.de', 'gmx.net', 'web.de', 'mail.com', 'mail.ru', 'yandex.com', 'yandex.ru', 'zoho.com', 'tutanota.com',
+  'tuta.io', 'fastmail.com', 'hey.com', 'qq.com', '163.com', '126.com', 'naver.com', 'daum.net', 'seznam.cz', 'wp.pl', 'o2.pl',
+  'libero.it', 'orange.fr', 'free.fr', 'laposte.net', 't-online.de', 'btinternet.com', 'sky.com', 'comcast.net', 'att.net',
+  'verizon.net', 'rediffmail.com', 'outlook.de', 'outlook.fr', 'hotmail.fr', 'hotmail.de', 'yahoo.fr', 'yahoo.de',
+]);
+
+/** Throws when the organisation's domain is a public mailbox provider (verify with DNS instead). */
+export function assertWorkEmailDomain(org: Pick<Organization, 'website'>) {
+  const domain = orgDomain(org);
+  if (PUBLIC_MAIL_DOMAINS.has(domain)) throw badRequest(`Anyone can get an address at ${domain}, so it can't verify an organisation. Use a DNS record on your own domain instead.`);
+}
+
 export async function markOrgVerified(orgId: string) {
   await db.update(schema.organizations).set({ verifiedAt: new Date(), updatedAt: new Date() }).where(eq(schema.organizations.id, orgId));
 }

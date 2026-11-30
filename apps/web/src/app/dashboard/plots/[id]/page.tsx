@@ -247,7 +247,7 @@ function Editor() {
               <div className="text-center py-8 space-y-3">
                 <Store className="mx-auto text-[var(--color-teal)]" size={36} />
                 <h2 className="text-xl font-bold">Turn this plot into a business page</h2>
-                <p className="muted text-sm max-w-md mx-auto">Opening hours with a live “Open now” badge, offers, booking links, a verified badge and LocalBusiness rich results. Business plots belong to an organisation on the Business or Brand plan.</p>
+                <p className="muted text-sm max-w-md mx-auto">Opening hours with a live “Open now” badge, offers, booking links and LocalBusiness rich results. Business plots belong to an organisation on the Business or Brand plan.</p>
                 <Link href="/dashboard/orgs?create=1&plan=business" className="btn-primary">Set up a business</Link>
               </div>
             )
