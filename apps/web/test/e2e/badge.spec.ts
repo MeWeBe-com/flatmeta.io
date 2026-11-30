@@ -4,8 +4,9 @@ import { expect, test } from '@playwright/test';
 test.skip(({ isMobile }) => !!isMobile, 'same responses on mobile');
 
 test('a public plot has an embeddable SVG badge; an unknown slug is a 404', async ({ request }) => {
-  // /p/tesla exists wherever the company showcase is loaded (staging, production); a fresh CI database has the seed only.
-  const slug = (await request.get('/api/v1/plots/tesla').catch(() => null))?.ok() ? 'tesla' : 'flatmeta-hq';
+  // Any public plot: the first company in /brands (the seed's own HQ plot can be skipped when its cells are already taken).
+  const brands = (await (await request.get('/api/v1/brands')).json()) as { brands: { slug: string }[] };
+  const slug = brands.brands[0]?.slug ?? 'flatmeta-hq';
   const res = await request.get(`/p/${slug}/badge.svg`);
   expect(res.status()).toBe(200);
   const h = res.headers();
