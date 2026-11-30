@@ -1,6 +1,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type Stripe from 'stripe';
 import { capturePaypalOrder, createPaypalOrder, paypalEnabled } from './paypal.js';
+import { isTestPurchase, recordTestPurchase } from './test-checkout.js';
 import { config, paidCheckout, stripeAccountName, paymentsMock, stripeTestKeyOnProduction } from '../config.js';
 import { db, schema } from '../db/client.js';
 import type { Order, OrderItem, User } from '../db/schema.js';
@@ -428,6 +429,11 @@ export async function handleStripeEvent(event: Stripe.Event) {
     case 'checkout.session.completed':
     case 'checkout.session.async_payment_succeeded': {
       const s = event.data.object as Stripe.Checkout.Session;
+      // The hidden live test purchase: recorded, never fulfilled (no plan, land or credits).
+      if (isTestPurchase(s)) {
+        await recordTestPurchase({ event: event.type, session: s.id, paymentIntent: typeof s.payment_intent === 'string' ? s.payment_intent : (s.payment_intent?.id ?? null), amountCents: s.amount_total ?? null, status: s.payment_status ?? null });
+        break;
+      }
       if (s.mode === 'payment' && s.payment_status === 'paid') {
         const orderId = s.metadata?.orderId ?? s.client_reference_id;
         if (orderId) await fulfilOrder(orderId, typeof s.payment_intent === 'string' ? s.payment_intent : s.payment_intent?.id);
@@ -440,6 +446,7 @@ export async function handleStripeEvent(event: Stripe.Event) {
     }
     case 'checkout.session.expired': {
       const s = event.data.object as Stripe.Checkout.Session;
+      if (isTestPurchase(s)) break; // the hidden test purchase has no order
       const orderId = s.metadata?.orderId ?? s.client_reference_id;
       if (orderId) await expireOrder(orderId);
       break;
@@ -468,6 +475,11 @@ export async function handleStripeEvent(event: Stripe.Event) {
     case 'charge.refunded': {
       const ch = event.data.object as Stripe.Charge;
       const pi = typeof ch.payment_intent === 'string' ? ch.payment_intent : ch.payment_intent?.id;
+      // A refunded live test purchase (charges carry the payment intent's metadata): recorded; there is no order.
+      if (isTestPurchase(ch)) {
+        await recordTestPurchase({ event: event.type, paymentIntent: pi ?? null, charge: ch.id, refundedCents: ch.amount_refunded, refunded: ch.refunded ? 1 : 0 });
+        break;
+      }
       if (pi) {
         const [order] = await db.select().from(schema.orders).where(eq(schema.orders.stripePaymentIntent, pi));
         if (order && order.status === 'paid' && ch.refunded) await refundOrder({ ...order, stripePaymentIntent: null }, 'Refunded in Stripe');

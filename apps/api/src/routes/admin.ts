@@ -4,7 +4,7 @@ import { plotIndexChanged, plotIndexChangedById, sitemapChanged } from '../lib/i
 import { and, count, desc, eq, gte, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import type { App } from '../app.js';
-import { config, paidCheckout, paymentsMock, showcaseLocationCheck, stripeAccountName, stripeMode, stripeProblems, stripeTestKeyOnProduction } from '../config.js';
+import { config, paidCheckout, paymentsMock, publicSiteUrl, showcaseLocationCheck, stripeAccountName, stripeMode, stripeProblems, stripeTestKeyOnProduction } from '../config.js';
 import { db, schema } from '../db/client.js';
 import type { ShowcaseInfo } from '../db/schema.js';
 import { requireAdmin, requireStaff } from '../lib/auth.js';
@@ -177,6 +177,11 @@ export default async function adminRoutes(app: App) {
       account,
       paypal: { enabled: paypalEnabled(), env: config.PAYPAL_ENV, returnUrl: `${config.API_URL}/v1/paypal/return` },
       checkoutBlocked: stripeTestKeyOnProduction(),
+      // The hidden live test purchase (services/test-checkout.ts): admins only; null unless production with a live key.
+      testCheckout: await (async () => {
+        const t = await import('../services/test-checkout.js');
+        return t.testCheckoutEnabled() ? { url: `${publicSiteUrl()}${t.testCheckoutPath()}`, recent: await t.testPurchases() } : null;
+      })(),
     };
   });
 

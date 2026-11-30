@@ -11,6 +11,7 @@ import { badRequest, forbidden, notFound } from '../lib/errors.js';
 import { DEFAULT_TIERS, PLANS, SUBSCRIPTION_PRICES, UPGRADES, claimPriceCents } from '../lib/pricing.js';
 import { capturePaypalReturn, createCheckout, createSubscriptionCheckout, fulfilOrder, handleStripeEvent, mockSubscribe, paypalApprovalForOrder, portalUrl, requirePaidCheckout, stripe, stripeSessionForOrder } from '../services/billing.js';
 import { paypalEnabled } from '../services/paypal.js';
+import { createTestCheckout, TEST_PURCHASE_CENTS, TEST_PURCHASE_CURRENCY, testCheckoutTokenOk } from '../services/test-checkout.js';
 import { getPrices } from '../services/plots.js';
 import { assertCanEditPlot, orgRole } from './views.js';
 import { loadPlot } from './plots.js';
@@ -59,6 +60,28 @@ export default async function billingRoutes(app: App) {
       founding: await foundingSeats(),
     };
   });
+
+  // Hidden live test purchase (services/test-checkout.ts): 404 unless production, a live key and the right token.
+  // Not in the OpenAPI document, no sign-in needed, rate-limited per IP.
+  const testToken = z.object({ token: z.string().max(64) });
+  app.get(
+    '/v1/billing/test-checkout/:token',
+    { config: { rateLimit: { max: 20, timeWindow: '10 minutes' } }, schema: { hide: true, params: testToken } },
+    async (req, reply) => {
+      reply.header('cache-control', 'no-store').header('x-robots-tag', 'noindex, nofollow');
+      if (!testCheckoutTokenOk(req.params.token)) throw notFound('Page');
+      return { ok: true, amountCents: TEST_PURCHASE_CENTS, currency: TEST_PURCHASE_CURRENCY };
+    },
+  );
+  app.post(
+    '/v1/billing/test-checkout/:token',
+    { config: { rateLimit: { max: 5, timeWindow: '10 minutes' } }, schema: { hide: true, params: testToken } },
+    async (req, reply) => {
+      reply.header('cache-control', 'no-store');
+      if (!testCheckoutTokenOk(req.params.token)) throw notFound('Page');
+      return { url: await createTestCheckout() };
+    },
+  );
 
   app.get('/v1/features', { schema: { tags: ['billing'], summary: 'Public feature switches (paid checkout, free land allowance, Google sign-in)' } }, async () => ({
     paidCheckout: paidCheckout(),
