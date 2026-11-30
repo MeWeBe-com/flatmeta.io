@@ -28,4 +28,19 @@ describe('client address behind nginx', () => {
     expect(res.json().ip).toBe('203.0.113.9');
     await app.close();
   });
+
+  it('skips a Cloudflare edge when nginx did not rewrite $remote_addr from CF-Connecting-IP', async () => {
+    const app = await build();
+    // nginx appended the Cloudflare edge (162.158.x) as $remote_addr; Cloudflare had appended the real client.
+    const res = await app.inject({ url: '/ip', remoteAddress: '127.0.0.1', headers: { 'x-forwarded-for': '198.51.100.7, 203.0.113.5, 162.158.10.20' } });
+    expect(res.json().ip).toBe('203.0.113.5');
+    await app.close();
+  });
+
+  it('a made-up entry left of the real client is never used, however many there are', async () => {
+    const app = await build();
+    const res = await app.inject({ url: '/ip', remoteAddress: '127.0.0.1', headers: { 'x-forwarded-for': '10.0.0.1, 162.158.0.1, 198.51.100.7, 203.0.113.5' } });
+    expect(res.json().ip).toBe('203.0.113.5');
+    await app.close();
+  });
 });
