@@ -9,9 +9,12 @@ test('brands directory, reserved label and DNS claim', async ({ page, request })
   await page.goto('/brands');
   await expect(page.getByRole('heading', { level: 1, name: 'Companies on FlatMeta' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Countries' })).toBeVisible();
-  const first = dir.brands[0]!;
-  // By address, not name: test data can hold two companies with the same name (the API tests leave several "Acme Widgets").
-  await page.locator(`a[href="/p/${first.slug}"]`).first().click();
+  // The first company the page itself shows (it caches the list for 5 minutes while other tests add companies),
+  // opened by its address (test data can hold two companies with the same name). Its title comes from the API.
+  const link = page.locator('main a[href^="/p/"]').first();
+  const slug = (await link.getAttribute('href'))!.replace(/^\/p\//, '');
+  const first = { slug, title: ((await (await request.get(`/api/v1/plots/${slug}`)).json()) as { plot: { title: string } }).plot.title };
+  await link.click();
   await expect(page).toHaveURL(new RegExp(`/p/${first.slug}$`));
   await expect(page.getByTestId('reserved-label')).toHaveText(`Reserved for ${first.title}, not affiliated with FlatMeta.`);
 
