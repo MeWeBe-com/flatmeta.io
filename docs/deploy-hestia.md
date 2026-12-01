@@ -107,7 +107,7 @@ Each environment is **its own checkout with its own `.env`** (database, Redis DB
 | Redis | DB 6, `fm-staging` | DB 7, `fm-prod` |
 | media | `/home/USER/web/staging.flatmeta.io/private/uploads` | `/home/USER/web/flatmeta.io/private/uploads` |
 
-**Deploys:** each checkout deploys itself from cron (see "Automatic deploys" below and [docs/deploy/auto-deploy.md](deploy/auto-deploy.md)). CI's SSH job also deploys staging (`deploy.sh staging --ci v2`) after every green push. `scripts/deploy.sh` checks the environment you name against the checkout's `.env`.
+**Deploys:** each checkout deploys itself from cron (see "Automatic deploys" below and [docs/deploy/AUTO-DEPLOY.md](deploy/AUTO-DEPLOY.md)). CI's SSH job also deploys staging (`deploy.sh staging --ci v2`) after every green push. `scripts/deploy.sh` checks the environment you name against the checkout's `.env`.
 
 Production deploys in one of two ways:
 - **By hand:** `bash scripts/auto-deploy.sh` (or `bash scripts/deploy.sh production`) in a terminal. It asks you to type `production`.
@@ -125,7 +125,7 @@ Both checkouts deploy themselves from cron: `scripts/auto-deploy.sh --cron` ever
 
 Admins get an email for every production deploy and every rollback. Pause a checkout with `AUTO_DEPLOY=false` in its `.env`.
 
-**The full guide is [docs/deploy/auto-deploy.md](deploy/auto-deploy.md):** the exact cron lines, the `.env` keys for both environments, deploying and rolling back by hand, and restoring a backup.
+**The full guide is [docs/deploy/AUTO-DEPLOY.md](deploy/AUTO-DEPLOY.md):** the exact cron lines, the `.env` keys for both environments, deploying and rolling back by hand, and restoring a backup.
 
 ```cron
 */2 * * * * bash /home/flatmeta/web/staging.flatmeta.io/private/flatmeta/scripts/auto-deploy.sh --cron

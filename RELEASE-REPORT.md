@@ -137,7 +137,7 @@ Both checkouts on cp2 now deploy themselves, like SiteRoll. A cron job runs `scr
 - **Staging** deploys the new commit once its GitHub checks pass.
 - **Production** deploys the same commit once it has also been **live and healthy on staging for 10 minutes with a passing smoke test**.
 
-Nothing deploys until `AUTO_DEPLOY=true` is in that checkout's `.env`. The full guide is `docs/deploy/auto-deploy.md`.
+Nothing deploys until `AUTO_DEPLOY=true` is in that checkout's `.env`. The full guide is `docs/deploy/AUTO-DEPLOY.md`.
 
 **What a tick does:**
 1. Takes a `flock` lock. CI's staging SSH job uses the same lock, so the two never deploy at once.

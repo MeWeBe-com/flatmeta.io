@@ -11,6 +11,8 @@ This replaces the old in-place `scripts/auto-deploy.sh` / `scripts/deploy.sh` an
 | staging (`staging.flatmeta.io`) | `v2` | Merge (or push) to `v2`: live on staging within about 10 minutes |
 | production (`www.flatmeta.io`) | `v2` (since 20 Nov 2026) | Push or merge to `v2`: pushing `v2` **is** the production deploy |
 
+Ports (web / API): staging 3200 / 3201, production 3250 / 3251.
+
 As installed on 18 Nov, production followed a separate `production` branch. Since 20 Nov, production's `shared/.env` has `DEPLOY_BRANCH=v2` and there is no `production` branch flow. To bring the approval step back, set `DEPLOY_BRANCH=production` there and merge `v2` into `production` to deploy.
 
 ## What a deploy does
@@ -98,6 +100,29 @@ The install script asks for the token at a hidden prompt when neither is set. Pr
 5. installs `bin/` and `repo.git`;
 6. replaces the old cron line with the new one;
 7. prints the status.
+
+## Database backups and restoring
+
+`scripts/deploy-backup.sh` makes them (`pg_dump`, custom format):
+- before every deploy's migrations (step 4 above), labelled `pre-<sha>`;
+- once a day from cron, also while deploys are paused.
+
+| Key (`shared/.env`) | Default | Meaning |
+|---|---|---|
+| `DEPLOY_BACKUP_DIR` | `~/backups/flatmeta-<APP_ENV>` | where the `.dump` files go |
+| `DEPLOY_BACKUP_DAYS` | `7` | older backups are deleted |
+
+A failed deploy never restores the database: migrations are expand-only, so the previous release keeps working on the newer schema. To restore by hand (rarely needed), as najamussaqib, with the backup the log names:
+
+```bash
+pg_restore --clean --if-exists --no-owner -d "$DATABASE_URL" ~/backups/flatmeta-production/<file>.dump
+```
+
+## Static files and nginx
+
+Hestia's NodeJS template serves "static" extensions (`.txt`, `.xml`, …) straight from `public_html`, so a file there would win over the app. `deploy/hestia/nodejs-app.conf` sends `/llms.txt`, `/llms-full.txt`, `/robots.txt` and `/sitemap-*.xml` to the app with exact and `^~` locations, which beat the template's regex. Installing that include needs root: see `docs/deploy-hestia.md` → "Static files in public_html".
+
+(Merged on 1 Dec 2026 from the old `docs/deploy/auto-deploy.md`, which described the in-place deployer this one replaced. The two names clashed on case-insensitive file systems.)
 
 ## Going back to the old way (if ever needed)
 

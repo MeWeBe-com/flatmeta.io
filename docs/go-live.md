@@ -11,7 +11,7 @@ Production runs as a **second instance on the staging server**, next to staging,
 | Redis | DB 6, `REDIS_PREFIX=fm-staging` | **DB 7, `REDIS_PREFIX=fm-prod`** |
 | PM2 apps | `flatmeta-{web,api,worker}-staging` | **`flatmeta-{web,api,worker}-production`** |
 | Media | `…/staging.flatmeta.io/private/uploads` | **`…/flatmeta.io/private/uploads`** |
-| Deploys | automatic: cron (`scripts/auto-deploy.sh --cron`) after CI passes, plus CI's SSH job | automatic from cron once you opt in (`AUTO_DEPLOY=true`): only after the commit has run on staging for 10 min with a passing smoke test; or by hand (`bash scripts/auto-deploy.sh`). See docs/deploy/auto-deploy.md |
+| Deploys | automatic: cron (`scripts/auto-deploy.sh --cron`) after CI passes, plus CI's SSH job | automatic from cron once you opt in (`AUTO_DEPLOY=true`): only after the commit has run on staging for 10 min with a passing smoke test; or by hand (`bash scripts/auto-deploy.sh`). See docs/deploy/AUTO-DEPLOY.md |
 | Payments | test mode | off (`PAID_CHECKOUT_ENABLED=auto` → off in production) |
 | Robots | `Disallow: /`, `noindex` | indexed, sitemap at `/sitemap.xml`, canonical `https://flatmeta.io` |
 
