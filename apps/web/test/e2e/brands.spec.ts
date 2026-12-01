@@ -11,12 +11,20 @@ test('brands directory, reserved label and DNS claim', async ({ page, request })
   await expect(page.getByRole('navigation', { name: 'Countries' })).toBeVisible();
   // The first company the page itself shows (it caches the list for 5 minutes while other tests add companies),
   // opened by its address (test data can hold two companies with the same name). Its title comes from the API.
-  const link = page.locator('main a[href^="/p/"]').first();
-  const slug = (await link.getAttribute('href'))!.replace(/^\/p\//, '');
-  const first = { slug, title: ((await (await request.get(`/api/v1/plots/${slug}`)).json()) as { plot: { title: string } }).plot.title };
-  await link.click();
-  await expect(page).toHaveURL(new RegExp(`/p/${first.slug}$`));
-  await expect(page.getByTestId('reserved-label')).toHaveText(`Reserved for ${first.title}, not affiliated with FlatMeta.`);
+  // The cached list can also hold a company another test has since hidden: use the first one the API still serves.
+  let first: { slug: string; title: string } | null = null;
+  for (const href of await page.locator('main a[href^="/p/"]').evaluateAll((els) => els.map((e) => e.getAttribute('href') ?? ''))) {
+    const slug = href.replace(/^\/p\//, '');
+    const res = await request.get(`/api/v1/plots/${slug}`);
+    if (res.ok()) {
+      first = { slug, title: ((await res.json()) as { plot: { title: string } }).plot.title };
+      break;
+    }
+  }
+  expect(first, 'a company on /brands that is still public').not.toBeNull();
+  await page.locator(`main a[href="/p/${first!.slug}"]`).first().click();
+  await expect(page).toHaveURL(new RegExp(`/p/${first!.slug}$`));
+  await expect(page.getByTestId('reserved-label')).toHaveText(`Reserved for ${first!.title}, not affiliated with FlatMeta.`);
 
   // The sitemap lists the directory.
   expect(await (await request.get('/sitemap-pages.xml')).text()).toContain('/brands</loc>');
@@ -26,7 +34,7 @@ test('brands directory, reserved label and DNS claim', async ({ page, request })
   const { devCode } = (await (await page.request.post('/api/v1/auth/request-code', { data: { email } })).json()) as { devCode?: string };
   test.skip(!devCode, 'needs on-screen sign-in codes');
   await page.request.post('/api/v1/auth/verify-code', { data: { email, code: devCode } });
-  await page.goto(`/claim/${first.slug}`);
+  await page.goto(`/claim/${first!.slug}`);
   await page.getByRole('button', { name: 'Verify with a DNS record' }).click();
   const dns = page.getByRole('region', { name: 'DNS verification' });
   await expect(dns).toContainText('TXT');
