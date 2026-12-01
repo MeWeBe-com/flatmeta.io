@@ -629,7 +629,7 @@ export default async function adminRoutes(app: App) {
       const [plot] = await db.select().from(schema.plots).where(eq(schema.plots.id, c.plotId));
       const status = req.body.action === 'approve' ? 'approved' : 'rejected';
       await db.update(schema.claimRequests).set({ status, note: req.body.note ?? c.note, updatedAt: new Date() }).where(eq(schema.claimRequests.id, c.id));
-      await sendEmail(c.email, req.body.action === 'approve' ? templates.claimApproved(c.orgName, plot?.slug ?? '', c.id) : templates.claimRejected(c.orgName, req.body.note ?? null));
+      await sendEmail(c.email, req.body.action === 'approve' ? templates.claimApproved(plot?.slug ?? '', c.id) : templates.claimRejected(req.body.note ?? null));
       await audit(admin.id, `claim.${req.body.action}`, 'claim', c.id, { note: req.body.note });
       return { ok: true, status };
     },

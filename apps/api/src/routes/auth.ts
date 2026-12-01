@@ -18,7 +18,10 @@ import { assertGuessesLeft, codeMailAllowed, recordWrongGuess } from '../lib/cap
 const CODE_TTL_MIN = 15;
 const MAX_ATTEMPTS = 5;
 
-/** Issues a 6-digit code by email. Returns the code only in dev when no SMTP is configured. */
+/**
+ * Issues a 6-digit code by email. Returns the code only in dev when no SMTP is configured.
+ * `orgName` is kept for callers but never goes into the email (fixed wording, templates.ts).
+ */
 export async function issueCode(email: string, purpose: 'login' | 'claim', ref?: string, orgName?: string, ip?: string): Promise<string | undefined> {
   const normal = email.trim().toLowerCase();
   const recent = await db
@@ -36,7 +39,7 @@ export async function issueCode(email: string, purpose: 'login' | 'claim', ref?:
     ref: ref ?? null,
     expiresAt: new Date(Date.now() + CODE_TTL_MIN * 60_000),
   });
-  await sendCodeEmail(normal, code, purpose, orgName);
+  await sendCodeEmail(normal, code, purpose);
   if (devCodeEcho()) {
     logger.warn({ email: normal }, `Sign-in code for ${normal}: ${code} (shown on screen because email is not configured; APP_ENV=${config.APP_ENV})`);
     return code;

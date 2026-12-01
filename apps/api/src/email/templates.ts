@@ -74,26 +74,32 @@ ${b.footnote ? `<tr><td style="padding-top:20px;font-size:12px;line-height:1.5;c
 
 const IGNORE = "If you didn't ask for this, you can ignore this email.";
 
+/**
+ * 1 Dec 2026 (Aku's rule): an email that goes to an address someone typed into a form (sign-in, invites, claims,
+ * removal requests) uses FIXED wording only: no name, organisation, message or anything else a visitor typed. The
+ * person sees the details after signing in. Emails to staff (admin*) and to an account holder about their own
+ * account (payments, payouts, their own plots) may carry their own data.
+ */
 export const templates = {
   signInCode: (code: string) =>
     render('sign_in_code', `${code} is your ${config.APP_NAME} code`, { title: `Your ${config.APP_NAME} sign-in code`, paragraphs: ['Use this code to sign in:'], code, footnote: `It expires in 15 minutes. ${IGNORE}` }),
 
-  claimCode: (code: string, orgName: string) =>
-    render('claim_code', `${code} verifies you at ${orgName}`, { title: `Verify your organisation on ${config.APP_NAME}`, paragraphs: [`Use this code to confirm that you work at ${orgName}:`], code, footnote: `It expires in 15 minutes. ${IGNORE}` }),
+  claimCode: (code: string) =>
+    render('claim_code', `${code} is your ${config.APP_NAME} verification code`, { title: `Verify your work email on ${config.APP_NAME}`, paragraphs: ['Use this code to confirm that this email address is yours:'], code, footnote: `It expires in 15 minutes. ${IGNORE}` }),
 
-  orgInvite: (inviter: string, orgName: string, token: string) =>
-    render('org_invite', `Join ${orgName} on ${config.APP_NAME}`, {
-      title: `${inviter} invited you to ${orgName}`,
-      paragraphs: [`You've been invited to help manage ${orgName} on ${config.APP_NAME}.`],
-      button: { label: 'Accept the invite', path: `/dashboard/orgs?invite=${encodeURIComponent(token)}` },
+  orgInvite: (token: string) =>
+    render('org_invite', `You're invited to an organisation on ${config.APP_NAME}`, {
+      title: `You're invited to an organisation on ${config.APP_NAME}`,
+      paragraphs: [`Someone invited this email address to help manage an organisation on ${config.APP_NAME}. Sign in with this address to see which organisation it is, then accept or ignore the invite.`],
+      button: { label: 'See the invite', path: `/dashboard/orgs?invite=${encodeURIComponent(token)}` },
       footnote: `The link works for 14 days. ${IGNORE}`,
     }),
 
-  clanInvite: (inviter: string, clan: { name: string; tag: string; slug: string }) =>
-    render('clan_invite', `${inviter} invited you to [${clan.tag}] ${clan.name}`, {
-      title: `Join the clan [${clan.tag}] ${clan.name}`,
-      paragraphs: [`${inviter} would like you in their clan. Clans pool XP, share a private chat and climb the clan leaderboard together.`],
-      button: { label: 'See the invite', path: `/clan/${clan.slug}` },
+  clanInvite: () =>
+    render('clan_invite', `You're invited to a clan on ${config.APP_NAME}`, {
+      title: `You're invited to a clan on ${config.APP_NAME}`,
+      paragraphs: ['A player invited you to their clan. Clans pool XP, share a private chat and climb the clan leaderboard together. Sign in to see the clan and accept or ignore the invite.'],
+      button: { label: 'See the invite', path: '/clans' },
     }),
 
   listingSold: (plot: { title: string; slug: string }, priceCents: number, feeCents: number) =>
@@ -137,17 +143,18 @@ export const templates = {
       button: { label: 'Open Billing', path: '/dashboard/billing' },
     }),
 
-  claimApproved: (orgName: string, plotSlug: string, requestId: string) =>
-    render('claim_approved', `Your ${config.APP_NAME} claim for ${orgName} is approved`, {
+  claimApproved: (plotSlug: string, requestId: string) =>
+    render('claim_approved', `Your ${config.APP_NAME} claim is approved`, {
       title: 'Claim approved',
-      paragraphs: [`We verified that you represent ${orgName}. You can now complete the Landmark claim and take over the showcase plot.`],
+      paragraphs: ['We verified your claim. You can now complete the Landmark claim and take over the showcase plot.'],
       button: { label: 'Complete the claim', path: `/claim/${plotSlug}?request=${requestId}` },
     }),
 
-  claimRejected: (orgName: string, note: string | null) =>
-    render('claim_rejected', `About your ${config.APP_NAME} claim for ${orgName}`, {
+  claimRejected: (note: string | null) =>
+    render('claim_rejected', `About your ${config.APP_NAME} claim`, {
       title: 'We could not verify your claim',
-      paragraphs: [`We couldn't confirm that you represent ${orgName}.`, ...(note ? [`Note from our team: ${note}`] : []), 'Reply to this email if you can share more details.'],
+      // The note is written by our staff, never by the visitor.
+      paragraphs: ["We couldn't confirm that you represent the organisation you named.", ...(note ? [`Note from our team: ${note}`] : []), 'Reply to this email if you can share more details.'],
     }),
 
   landmarkReady: (plot: { title: string; slug: string }) =>
@@ -196,9 +203,9 @@ export const templates = {
     }),
 
   /** R3e: right after sign-up. One next step: claim the free land (or the company page). */
-  welcome: (name: string, freeCells: number) =>
+  welcome: (freeCells: number) =>
     render('welcome', `Welcome to ${config.APP_NAME}: your first land is free`, {
-      title: `Welcome, ${name}`,
+      title: `Welcome to ${config.APP_NAME}`,
       paragraphs: [
         `${freeLandSentence(freeCells)} Pick a spot (where you live, work or create), claim it, and it becomes your own page with a cover, links, a gallery and a guestbook.`,
         'Running a business? Add your hours, an offer and booking links, and your page becomes structured data that search engines and AI assistants read. Work for a company? It may already have a reserved landmark: search the companies list.',
@@ -208,9 +215,9 @@ export const templates = {
       footnote: `See a sample page first: ${config.APP_URL}/demo · Companies on the map: ${config.APP_URL}/brands`,
     }),
   /** R3e: one nudge, 1–7 days after sign-up, only when no land was claimed. Carries the one-click unsubscribe. */
-  activation: (name: string, freeCells: number, unsubscribe: string) =>
+  activation: (freeCells: number, unsubscribe: string) =>
     render('activation', 'Your free land is still waiting', {
-      title: `${name}, your spot on the map is still free`,
+      title: 'Your spot on the map is still free',
       paragraphs: [
         `You signed up but haven't claimed land yet. ${freeLandSentence(freeCells)} Once claimed, nobody else can take it.`,
         'Three steps: open the map, drag over the squares you want, then press Claim. Your page is live at once, and you can edit it any time.',

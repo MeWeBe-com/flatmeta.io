@@ -117,7 +117,7 @@ export async function invite(me: User, slug: string, username: string) {
   if (open) throw conflict('Invite already sent.');
   const [row] = await db.insert(schema.clanRequests).values({ clanId: clan.id, userId: target.id, kind: 'invite' }).returning();
   await notify(target.id, 'clan_invite', { clan: clan.name, slug: clan.slug, requestId: row!.id, by: me.displayName });
-  await quietly(emailUser(target.id, templates.clanInvite(me.displayName, clan), { idempotencyKey: `clan-invite-${row!.id}` }));
+  await quietly(emailUser(target.id, templates.clanInvite(), { idempotencyKey: `clan-invite-${row!.id}` }));
   return { status: 'invited' as const };
 }
 

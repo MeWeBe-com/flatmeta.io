@@ -97,10 +97,33 @@ describe('sending with Resend (mocked client)', () => {
   });
 
   it('escapes user text in HTML', () => {
-    const c = templates.clanInvite('<script>alert(1)</script>', { name: 'A&B', tag: 'AB', slug: 'a-b' });
+    const c = templates.listingPurchased({ title: '<script>alert(1)</script> A&B', slug: 'a-b' }, 500);
     expect(c.html).not.toContain('<script>');
     expect(c.html).toContain('&lt;script&gt;');
     expect(c.text).toContain('<script>'); // plain text stays as typed
+  });
+
+  it('emails to an address someone typed use fixed wording only (1 Dec 2026)', () => {
+    // Each of these goes to an address typed into a form, or to a player picked by name: none takes visitor text.
+    const fixed = [
+      templates.signInCode('123456'),
+      templates.claimCode('123456'),
+      templates.orgInvite('tok_abc'),
+      templates.clanInvite(),
+      templates.claimApproved('some-plot', 'req-1'),
+      templates.claimRejected(null),
+      templates.takedownResult(true),
+      templates.welcome(4),
+      templates.activation(4, 'https://example.com/u'),
+    ];
+    for (const e of fixed) {
+      expect(e.subject).not.toMatch(/undefined|null/);
+      expect(`${e.subject} ${e.text}`).not.toMatch(/Acme|Mallory|invited you to [A-Z]/);
+    }
+    expect(templates.orgInvite.length).toBe(1); // token only
+    expect(templates.clanInvite.length).toBe(0);
+    expect(templates.claimCode.length).toBe(1);
+    expect(templates.welcome(4).subject).toMatch(/your first land is free/);
   });
 
   it('retries transient failures inline and gives up on permanent ones', async () => {

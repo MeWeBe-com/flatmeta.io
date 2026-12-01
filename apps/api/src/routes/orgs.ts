@@ -9,6 +9,7 @@ import { badRequest, forbidden, notFound } from '../lib/errors.js';
 import { sendEmail, templates } from '../email/index.js';
 import { safeUrl, stripText } from '../lib/markdown.js';
 import { uniqueSlug } from '../lib/slug.js';
+import { dailyCap } from '../lib/caps.js';
 import { ownersFor, orgRole, plotView, publicOrg } from './views.js';
 import { consumeCode, issueCode } from './auth.js';
 import { emailMatchesWebsite } from '../services/showcase-claim.js';
@@ -162,11 +163,13 @@ export default async function orgRoutes(app: App) {
     async (req) => {
       const user = requireUser(req);
       await requireOrgRole(user.id, req.params.id, ['owner', 'admin']);
-      const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, req.params.id));
+      // 1 Dec 2026: a daily cap per sender on top of the hourly per-IP limit. Every account has a verified email
+      // (accounts are only created from an emailed code or a verified Google address).
+      await dailyCap(user.id, 'org-invite', 20, 'invites');
       const token = randomToken(24);
       await db.insert(schema.orgInvites).values({ orgId: req.params.id, email: req.body.email.toLowerCase(), role: req.body.role, tokenHash: hashToken(token), invitedBy: user.id, expiresAt: new Date(Date.now() + 14 * 86400_000) });
       const link = `${config.APP_URL}/dashboard/orgs?invite=${token}`;
-      await sendEmail(req.body.email, templates.orgInvite(user.displayName, org?.name ?? 'an organisation', token));
+      await sendEmail(req.body.email, templates.orgInvite(token));
       return { ok: true, ...(devCodeEcho() ? { devLink: link } : {}) };
     },
   );

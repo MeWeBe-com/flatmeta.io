@@ -13,8 +13,7 @@ import { unsubscribeUrl } from './weekly-digest.js';
  * Both go through the email queue, which skips suppressed (bounced or complained) addresses.
  */
 export async function sendWelcome(user: { id: string; email: string; displayName: string | null }) {
-  const name = (user.displayName ?? '').trim() || 'there';
-  await sendEmail(user.email, templates.welcome(name, config.FREE_LAND_CELLS), { idempotencyKey: `welcome-${user.id}` }).catch((err) =>
+  await sendEmail(user.email, templates.welcome(config.FREE_LAND_CELLS), { idempotencyKey: `welcome-${user.id}` }).catch((err) =>
     logger.warn({ err: String(err).slice(0, 200) }, 'welcome email not sent'),
   );
 }
@@ -42,7 +41,7 @@ export async function sendActivationNudges(opts: { now?: Date; batch?: number } 
     // Mark first: a crash after this never sends the nudge twice.
     const [marked] = await db.update(U).set({ activationEmailAt: now }).where(and(eq(U.id, u.id), isNull(U.activationEmailAt))).returning({ id: U.id });
     if (!marked) continue;
-    const res = await sendEmail(u.email, templates.activation((u.name ?? '').trim() || 'there', config.FREE_LAND_CELLS, unsubscribeUrl(u.id)), {
+    const res = await sendEmail(u.email, templates.activation(config.FREE_LAND_CELLS, unsubscribeUrl(u.id)), {
       idempotencyKey: `activation-${u.id}`,
       headers: { 'List-Unsubscribe': `<${unsubscribeUrl(u.id)}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
     }).catch(() => 'failed' as const);
