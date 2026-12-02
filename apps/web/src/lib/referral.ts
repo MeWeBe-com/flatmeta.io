@@ -1,3 +1,4 @@
+import { isOwnHost } from './config';
 /**
  * G11: remembers a friend's invite code from flatmeta.io/?ref=CODE on this device for 30 days, so it can be sent
  * with the sign-up. Nothing is sent anywhere until the person signs up.
@@ -48,7 +49,7 @@ function sourceTag(search: string, referrer: string): string | null {
   if (tagged) return clean(tagged);
   try {
     const host = referrer ? new URL(referrer).hostname.replace(/^www\./, '') : '';
-    if (host && !/(^|\.)flatmeta\.io$/.test(host)) return clean(`ref:${host}`);
+    if (host && !isOwnHost(host)) return clean(`ref:${host}`);
   } catch {
     /* not a URL */
   }

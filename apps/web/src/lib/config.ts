@@ -10,6 +10,8 @@ export const STAGING_DOMAIN = process.env.NEXT_PUBLIC_STAGING_DOMAIN ?? 'staging
  * this site's own host, so staging and a renamed domain show their real address. Never hard-code it in components.
  */
 export const SITE_HOST = APP_ENV === 'production' ? PRODUCTION_DOMAIN : SITE_URL.replace(/^https?:\/\//, '').replace(/^www\./, '');
+/** The production domain or one of its subdomains (www, staging …): the rule that no code names the domain itself (GL1). */
+export const isOwnHost = (host: string) => host === PRODUCTION_DOMAIN || host.endsWith(`.${PRODUCTION_DOMAIN}`);
 export const API_DOCS_URL = process.env.NEXT_PUBLIC_API_DOCS_URL || `${SITE_URL}/api/docs`;
 export const MCP_URL = process.env.NEXT_PUBLIC_MCP_URL || `${SITE_URL}/api/mcp`;
 export const WS_URL = process.env.NEXT_PUBLIC_WS_URL ?? '';

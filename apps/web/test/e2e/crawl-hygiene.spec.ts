@@ -67,3 +67,14 @@ test('the bare domain sends every path to www with a 301, path and query kept', 
   // www itself (and any other host) is served, not redirected.
   expect((await request.get('/pricing', { maxRedirects: 0 })).status()).toBe(200);
 });
+
+test('0018: a visitor on plain http (Cloudflare CF-Visitor) gets 301/308 to https; https and local requests are untouched', async ({ request }) => {
+  const http = { 'cf-visitor': '{"scheme":"http"}' };
+  const get = await request.get('/pricing?x=1', { headers: http, maxRedirects: 0 });
+  expect(get.status()).toBe(301);
+  expect(get.headers().location).toMatch(/^https:\/\/[^/]+\/pricing\?x=1$/);
+  const post = await request.post('/explore', { headers: http, maxRedirects: 0 });
+  expect(post.status()).toBe(308);
+  expect((await request.get('/pricing', { headers: { 'cf-visitor': '{"scheme":"https"}' }, maxRedirects: 0 })).status()).toBe(200); // no loop
+  expect((await request.get('/pricing', { maxRedirects: 0 })).status()).toBe(200); // no CF-Visitor: health checks, local
+});

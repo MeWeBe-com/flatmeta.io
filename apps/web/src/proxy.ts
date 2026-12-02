@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { buildCsp, originsOf } from './lib/csp';
+import { isOwnHost } from './lib/config';
 
 // Origins the browser talks to besides our own (tiles, glyphs, a custom style, analytics, a separate WS host).
 const CONNECT = originsOf([
@@ -70,13 +71,13 @@ function httpsRedirect(request: NextRequest): NextResponse | null {
   if (!visitor || !/"scheme"\s*:\s*"http"/.test(visitor)) return null;
   const host = (request.headers.get('host') ?? '').toLowerCase().split(':')[0] ?? '';
   // Same host over https; fall back to the configured https origin only when the Host header is not one of ours.
-  const origin = /(^|\.)flatmeta\.io$/.test(host) ? `https://${host}` : CANONICAL_ORIGIN;
+  const origin = isOwnHost(host) ? `https://${host}` : CANONICAL_ORIGIN;
   if (!origin) return null;
   const status = request.method === 'GET' || request.method === 'HEAD' ? 301 : 308;
   return NextResponse.redirect(`${origin}${request.nextUrl.pathname}${request.nextUrl.search}`, status);
 }
 
-const PRIVATE_PAGE =/^\/(login|dashboard|admin|checkout|claim|pay)(\/|$)/;
+const PRIVATE_PAGE = /^\/(login|dashboard|admin|checkout|claim|pay)(\/|$)/;
 
 /** A nonce-based CSP on every page (G2). Next.js reads the nonce from the request's CSP header and applies it to its scripts. */
 export async function proxy(request: NextRequest) {
