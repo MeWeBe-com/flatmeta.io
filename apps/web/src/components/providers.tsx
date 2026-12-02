@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { liveSocket } from '@/lib/live-socket';
 import { EMOTE_ICONS, type Emote } from '@/lib/emotes';
-import { captureReferral } from '@/lib/referral';
+import { captureLanding, captureReferral } from '@/lib/referral';
 import { api, post } from '@/lib/api';
 import { WS_URL } from '@/lib/config';
 import type { Activity, ChatMsg, GameResult, MeResponse, Peer, You } from '@/lib/types';
@@ -79,7 +79,11 @@ function SessionProvider({ children }: { children: ReactNode }) {
     void refresh();
   }, [refresh]);
   // G11: remember a friend's invite code (?ref=) until sign-up.
-  useEffect(() => captureReferral(location.search), []);
+  // Sign-up source: the first page of this visit and what sent the person here (sessionStorage, sent only at sign-up).
+  useEffect(() => {
+    captureReferral(location.search);
+    captureLanding(location.pathname, location.search, document.referrer);
+  }, []);
 
   const value = useMemo<SessionCtx>(
     () => ({

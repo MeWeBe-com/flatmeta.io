@@ -10,7 +10,7 @@ import { createSession, destroySession, requireUser } from '../lib/auth.js';
 import { hashPassword, hashToken, randomToken, safeEqual, sixDigitCode, verifyPassword } from '../lib/crypto.js';
 import { badRequest, tooMany } from '../lib/errors.js';
 import { sendCodeEmail } from '../lib/mail.js';
-import { findOrCreateUser, userCount } from '../lib/users.js';
+import { cleanPath, cleanSourceTag, findOrCreateUser, userCount } from '../lib/users.js';
 import { unlock } from '../game/engine.js';
 import { privateUser } from './views.js';
 import { assertGuessesLeft, codeMailAllowed, recordWrongGuess } from '../lib/caps.js';
@@ -107,6 +107,40 @@ export async function exchangeGoogleCode(code: string): Promise<{ ok: true; acce
   return { ok: false, status: res.status, error: String(body.error ?? `http_${res.status}`).replace(/[^a-z_0-9]/gi, '').slice(0, 40), description: body.error_description?.slice(0, 200) };
 }
 
+/** Sign-up source carried through the Google round trip: f = page signed up on, lp = first page, src = source tag. */
+export interface OauthMeta {
+  f: string | null;
+  lp: string | null;
+  src: string | null;
+  ref: string | null;
+}
+const EMPTY_META: OauthMeta = { f: null, lp: null, src: null, ref: null };
+
+/** "m." + base64url(JSON), so it never contains the "|" separator. */
+export function encodeOauthMeta(meta: OauthMeta): string {
+  return `m.${Buffer.from(JSON.stringify(meta)).toString('base64url')}`;
+}
+
+/**
+ * fm_oauth = "state|m.<meta>|next". A cookie set before this change ("state|next", alive for 10 minutes at most) still
+ * works: no meta, same next. Everything read back is cleaned again, since the cookie is only as trusted as the browser.
+ */
+export function parseOauthCookie(raw: string | undefined): { state: string; meta: OauthMeta; next: string } {
+  const parts = (raw ?? '').split('|');
+  const state = parts[0] ?? '';
+  if (!parts[1]?.startsWith('m.')) return { state, meta: EMPTY_META, next: parts.slice(1).join('|') };
+  let meta = EMPTY_META;
+  try {
+    const m = JSON.parse(Buffer.from(parts[1].slice(2), 'base64url').toString('utf8')) as Partial<Record<keyof OauthMeta, unknown>>;
+    const s = (v: unknown) => (typeof v === 'string' ? v : null);
+    const ref = s(m.ref);
+    meta = { f: cleanPath(s(m.f)), lp: cleanPath(s(m.lp)), src: cleanSourceTag(s(m.src)), ref: ref && /^[a-z0-9]{8}$/.test(ref) ? ref : null };
+  } catch {
+    /* a damaged cookie only loses the source, never the sign-in */
+  }
+  return { state, meta, next: parts.slice(2).join('|') };
+}
+
 export default async function authRoutes(app: App) {
   // S6: sign-in endpoints (and the Google redirect hops) are never indexed, wherever a crawler finds a link to them.
   app.addHook('onSend', async (req, reply) => {
@@ -143,6 +177,10 @@ export default async function authRoutes(app: App) {
           displayName: z.string().min(2).max(40).optional(),
           countryHint: z.string().length(2).optional(),
           ref: z.string().max(16).optional(), // G11: a friend's referral code, remembered from ?ref=
+          // Sign-up source: kept only when this creates the account; anything malformed is dropped, never an error.
+          signupFrom: z.string().max(400).optional(),
+          landingPath: z.string().max(400).optional(),
+          landingSource: z.string().max(120).optional(),
         }),
       },
     },
@@ -150,7 +188,8 @@ export default async function authRoutes(app: App) {
       const ok = await consumeCode(req.body.email, req.body.code, 'login');
       if (!ok) throw badRequest('That code is wrong or has expired. Request a new one.');
       const country = req.body.countryHint ?? (req.headers['cf-ipcountry'] as string | undefined) ?? null;
-      const { user, isNew } = await findOrCreateUser(req.body.email, { displayName: req.body.displayName, homeCountry: country });
+      const source = { signupFrom: req.body.signupFrom, landingPath: req.body.landingPath, landingSource: req.body.landingSource };
+      const { user, isNew } = await findOrCreateUser(req.body.email, { displayName: req.body.displayName, homeCountry: country, source });
       if (user.bannedAt) throw badRequest('This account is suspended.');
       if (isNew && (await userCount()) <= 10_000) await unlock(user.id, 'founder');
       if (isNew && req.body.ref) await attachReferrer(user, req.body.ref).catch(() => false);
@@ -222,9 +261,23 @@ export default async function authRoutes(app: App) {
     // domain, Google sent people back to https://flatmeta.io/..., one extra 301 (Cloudflare) before the API saw them.
     const site = publicSiteUrl();
     const redirectUri = googleRedirectUri();
-    app.get('/v1/auth/google', { schema: { tags: ['auth'], summary: 'Start Google sign-in', querystring: z.object({ next: z.string().optional() }) } }, async (req, reply) => {
+    const googleStart = z.object({
+      next: z.string().optional(),
+      // Sign-up source and a friend's referral code ride along in the existing fm_oauth cookie (no new cookie).
+      lp: z.string().max(400).optional(),
+      src: z.string().max(120).optional(),
+      ref: z.string().max(16).optional(),
+    });
+    app.get('/v1/auth/google', { schema: { tags: ['auth'], summary: 'Start Google sign-in', querystring: googleStart } }, async (req, reply) => {
       const state = randomToken(16);
-      reply.setCookie('fm_oauth', `${state}|${req.query.next ?? '/'}`, { path: '/', httpOnly: true, sameSite: 'lax', secure: config.COOKIE_SECURE, maxAge: 600 });
+      const next = req.query.next ?? '/';
+      const meta = encodeOauthMeta({
+        f: cleanPath(next),
+        lp: cleanPath(req.query.lp),
+        src: cleanSourceTag(req.query.src),
+        ref: req.query.ref && /^[a-z0-9]{8}$/.test(req.query.ref) ? req.query.ref : null,
+      });
+      reply.setCookie('fm_oauth', `${state}|${meta}|${next}`, { path: '/', httpOnly: true, sameSite: 'lax', secure: config.COOKIE_SECURE, maxAge: 600 });
       const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
       url.search = new URLSearchParams({
         client_id: config.GOOGLE_CLIENT_ID!,
@@ -241,7 +294,7 @@ export default async function authRoutes(app: App) {
       '/v1/auth/google/callback',
       { schema: { hide: true, querystring: z.object({ code: z.string().optional(), state: z.string().optional(), error: z.string().optional() }) } },
       async (req, reply) => {
-        const [state, next] = (req.cookies.fm_oauth ?? '').split('|');
+        const { state, meta, next } = parseOauthCookie(req.cookies.fm_oauth);
         // Every way this can fail says why: in the API log (pm2 logs) and as ?reason= on /login. Never a secret or a code.
         const fail = (reason: string, detail?: Record<string, unknown>) => {
           req.log.warn({ reason, ...detail }, 'google sign-in failed');
@@ -258,7 +311,9 @@ export default async function authRoutes(app: App) {
         const info = (await infoRes.json()) as { email?: string; email_verified?: boolean; name?: string; picture?: string };
         if (!info.email) return fail('no_email');
         if (!info.email_verified) return fail('email_not_verified');
-        const { user, isNew } = await findOrCreateUser(info.email, { displayName: info.name });
+        const source = { signupFrom: meta.f, landingPath: meta.lp, landingSource: meta.src };
+        const { user, isNew } = await findOrCreateUser(info.email, { displayName: info.name, source });
+        if (isNew && meta.ref) await attachReferrer(user, meta.ref).catch(() => false); // G11 now works for Google sign-ups too
         if (isNew && info.picture) await db.update(schema.users).set({ avatarUrl: info.picture }).where(eq(schema.users.id, user.id));
         if (isNew && (await userCount()) <= 10_000) await unlock(user.id, 'founder');
         if (isNew) void sendWelcome(user); // R3e

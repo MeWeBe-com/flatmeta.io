@@ -51,11 +51,38 @@ async function plotState(slug: string): Promise<PlotState> {
 const NOT_FOUND_PATH = '/_fm/not-found';
 const GONE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>This plot was removed · FlatMeta</title></head><body style="font:16px system-ui;background:#0b1020;color:#e8ecf8;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;text-align:center"><main><h1>This plot was removed</h1><p>The land is no longer on FlatMeta.</p><p><a style="color:#2de2c4" href="/">Back to the map</a> · <a style="color:#2de2c4" href="/explore">Explore places</a></p></main></body></html>`;
 
-const PRIVATE_PAGE = /^\/(login|dashboard|admin|checkout|claim|pay)(\/|$)/;
+/**
+ * 1 Dec 2026: http://www.flatmeta.io/ answered 200 over plain http (Cloudflare passes http through to the origin's
+ * port 80). Cloudflare tells us the visitor's own scheme in CF-Visitor, so only a real visitor on http is redirected;
+ * local and health requests (no CF-Visitor) are untouched. Absolute https target on the canonical host, 301 for
+ * GET/HEAD and 308 for everything else so a POST stays a POST.
+ */
+const CANONICAL_ORIGIN = (() => {
+  try {
+    const u = new URL(process.env.NEXT_PUBLIC_APP_URL || '');
+    return u.protocol === 'https:' ? u.origin : null;
+  } catch {
+    return null;
+  }
+})();
+function httpsRedirect(request: NextRequest): NextResponse | null {
+  const visitor = request.headers.get('cf-visitor');
+  if (!visitor || !/"scheme"\s*:\s*"http"/.test(visitor)) return null;
+  const host = (request.headers.get('host') ?? '').toLowerCase().split(':')[0] ?? '';
+  // Same host over https; fall back to the configured https origin only when the Host header is not one of ours.
+  const origin = /(^|\.)flatmeta\.io$/.test(host) ? `https://${host}` : CANONICAL_ORIGIN;
+  if (!origin) return null;
+  const status = request.method === 'GET' || request.method === 'HEAD' ? 301 : 308;
+  return NextResponse.redirect(`${origin}${request.nextUrl.pathname}${request.nextUrl.search}`, status);
+}
+
+const PRIVATE_PAGE =/^\/(login|dashboard|admin|checkout|claim|pay)(\/|$)/;
 
 /** A nonce-based CSP on every page (G2). Next.js reads the nonce from the request's CSP header and applies it to its scripts. */
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  const toHttps = httpsRedirect(request);
+  if (toHttps) return toHttps;
   const m = /^\/p\/([a-z0-9-]{1,80})$/.exec(pathname);
   const state = m ? await plotState(m[1]!) : 'unknown';
   if (state === 'gone') {

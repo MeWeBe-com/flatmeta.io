@@ -93,6 +93,11 @@ export const users = pgTable(
     bonusCellsUsed: integer('bonus_cells_used').notNull().default(0),
     weeklyEmail: boolean('weekly_email').notNull().default(true),
     weeklyEmailSentAt: timestamp('weekly_email_sent_at', { withTimezone: true }),
+    // Sign-up source (migration 0016), written once at sign-up: the page they signed up on, the first page of that
+    // visit, and the ?from= tag / utm_source / outside site that sent them. Paths only, no query strings.
+    signupFrom: text('signup_from'),
+    landingPath: text('landing_path'),
+    landingSource: text('landing_source'),
     // R3e: when the one activation nudge was sent (null = not yet).
     activationEmailAt: timestamp('activation_email_at', { withTimezone: true }),
     passwordHash: text('password_hash'),

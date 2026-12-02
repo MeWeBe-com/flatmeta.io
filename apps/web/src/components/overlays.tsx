@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { clearReferral, storedReferral } from '@/lib/referral';
+import { clearReferral, signupSource, storedReferral } from '@/lib/referral';
 import { useEffect, useRef, useState } from 'react';
 import { Mail, Sparkles, CheckCircle2, AlertTriangle, Info } from 'lucide-react';
 import { ApiError, post } from '@/lib/api';
@@ -17,7 +17,13 @@ import { Modal, NamedIcon, Spinner, clsx } from './ui';
 /** C1: Google sign-in comes back to the page it started on (the API accepts only same-site paths as `next`). */
 function googleHref() {
   if (typeof window === 'undefined') return '/api/v1/auth/google';
-  return `/api/v1/auth/google?next=${encodeURIComponent(location.pathname + location.search)}`;
+  const q = new URLSearchParams({ next: location.pathname + location.search });
+  const { landingPath, landingSource } = signupSource();
+  if (landingPath) q.set('lp', landingPath);
+  if (landingSource) q.set('src', landingSource);
+  const ref = storedReferral();
+  if (ref) q.set('ref', ref);
+  return `/api/v1/auth/google?${q.toString()}`;
 }
 
 function Toasts() {
@@ -128,7 +134,7 @@ function SignInDialog() {
     try {
       const countryHint = Intl.DateTimeFormat().resolvedOptions().locale.split('-')[1];
       const ref = storedReferral();
-      const r = await post<{ user: Me; isNew: boolean; game?: GameResult }>('/auth/verify-code', { email, code: value, ...(countryHint?.length === 2 ? { countryHint } : {}), ...(ref ? { ref } : {}) });
+      const r = await post<{ user: Me; isNew: boolean; game?: GameResult }>('/auth/verify-code', { email, code: value, ...(countryHint?.length === 2 ? { countryHint } : {}), ...(ref ? { ref } : {}), ...signupSource() });
       if (ref) clearReferral();
       track('signin_done');
       if (r.isNew) (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag?.('event', 'sign_up', { method: 'email' });

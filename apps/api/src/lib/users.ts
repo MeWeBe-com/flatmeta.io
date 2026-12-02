@@ -25,7 +25,33 @@ export function randomDisplayName(): string {
   return `${a[0]!.toUpperCase()}${a.slice(1)} ${n[0]!.toUpperCase()}${n.slice(1)}`;
 }
 
-export async function findOrCreateUser(email: string, opts: { displayName?: string; homeCountry?: string | null; role?: string } = {}): Promise<{ user: User; isNew: boolean }> {
+/** Where a new account came from (all optional; the browser sends what it remembered for this visit). */
+export interface SignupSource {
+  signupFrom?: string | null;
+  landingPath?: string | null;
+  landingSource?: string | null;
+}
+
+/** A site path only: starts with one "/", no query or fragment, safe characters, at most 200 characters. */
+export function cleanPath(v: string | null | undefined): string | null {
+  if (typeof v !== 'string') return null;
+  const path = v.split(/[?#]/)[0]!.trim();
+  if (!path.startsWith('/') || path.startsWith('//')) return null;
+  if (!/^[A-Za-z0-9/_.~%-]+$/.test(path)) return null;
+  return path.slice(0, 200);
+}
+
+/** A short source tag: lower-case letters, digits, dot, dash, underscore and colon, at most 60 characters. */
+export function cleanSourceTag(v: string | null | undefined): string | null {
+  if (typeof v !== 'string') return null;
+  const tag = v.trim().toLowerCase().slice(0, 60);
+  return /^[a-z0-9._:-]+$/.test(tag) ? tag : null;
+}
+
+export async function findOrCreateUser(
+  email: string,
+  opts: { displayName?: string; homeCountry?: string | null; role?: string; source?: SignupSource } = {},
+): Promise<{ user: User; isNew: boolean }> {
   const normal = email.trim().toLowerCase();
   const [existing] = await db.select().from(schema.users).where(eq(schema.users.email, normal));
   if (existing) return { user: existing, isNew: false };
@@ -40,6 +66,9 @@ export async function findOrCreateUser(email: string, opts: { displayName?: stri
       homeCountry: opts.homeCountry?.toUpperCase().slice(0, 2) ?? null,
       role: opts.role ?? 'user',
       aiPeriod: monthKey(),
+      signupFrom: cleanPath(opts.source?.signupFrom),
+      landingPath: cleanPath(opts.source?.landingPath),
+      landingSource: cleanSourceTag(opts.source?.landingSource),
     })
     .onConflictDoNothing()
     .returning();
