@@ -23,6 +23,11 @@ const PLAN_FEATURES = {
   brand: ['Everything in Business', `Portfolio of up to ${PLANS.brand.maxPlots} plots`, 'Claim your showcase Landmark', 'API & MCP access', '10 seats, priority support'],
 };
 
+/** Claiming a showcase Landmark is free for everyone while claimPriceCents() is 0, so Brand must not list it as a paid feature. */
+function brandFeatures(): string[] {
+  return claimPriceCents() > 0 ? PLAN_FEATURES.brand : PLAN_FEATURES.brand.filter((f) => f !== 'Claim your showcase Landmark');
+}
+
 export default async function billingRoutes(app: App) {
   /** R3d: founding places taken = verified company claims + active Business/Brand subscriptions (cached 5 min). */
   async function foundingSeats(): Promise<{ total: number; taken: number; left: number } | null> {
@@ -50,7 +55,7 @@ export default async function billingRoutes(app: App) {
         { key: 'free', name: 'Free', month: 0, year: 0, features: PLAN_FEATURES.free, for: 'Everyone' },
         { key: 'plus', name: 'Plus', ...SUBSCRIPTION_PRICES.plus, features: PLAN_FEATURES.plus, for: 'Explorers & creators' },
         { key: 'business', name: 'Business', ...SUBSCRIPTION_PRICES.business, features: PLAN_FEATURES.business, for: 'Local businesses', org: true },
-        { key: 'brand', name: 'Brand', ...SUBSCRIPTION_PRICES.brand, features: PLAN_FEATURES.brand, for: 'Brands & organisations', org: true },
+        { key: 'brand', name: 'Brand', ...SUBSCRIPTION_PRICES.brand, features: brandFeatures(), for: 'Brands & organisations', org: true },
       ],
       tiers: DEFAULT_TIERS.map((t) => ({ ...t, priceCents: prices[t.tier] })),
       upgrades: Object.entries(UPGRADES).map(([key, u]) => ({ key, label: u.label, priceCents: u.priceCents })),
