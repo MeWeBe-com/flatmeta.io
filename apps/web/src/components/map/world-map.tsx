@@ -57,6 +57,10 @@ interface Props {
   identity?: { look: AvatarLook | null; name: string };
   onAvatarMove?: (lat: number, lng: number) => void;
   onPeerClick?: (peer: Peer, el: HTMLElement) => void;
+  /** 2 Dec 2026: right-click (desktop) or long-press (touch) on a character, and right-click on the ground. */
+  onPeerMenu?: (peer: Peer, x: number, y: number) => void;
+  onMeMenu?: (x: number, y: number) => void;
+  onGroundMenu?: (lng: number, lat: number, x: number, y: number) => void;
   onViewChange?: (v: { lng: number; lat: number; zoom: number; bounds: { west: number; south: number; east: number; north: number } }) => void;
   onPlotsLoaded?: (count: number) => void;
   /** The style is loaded and the camera can be moved (the page queues its camera calls until then). */
@@ -435,6 +439,8 @@ export function WorldMap(props: Props) {
     const avatars = new AvatarLayer(map, {
       onMove: (lat, lng) => propsRef.current.onAvatarMove?.(lat, lng),
       onPeerClick: (peer, el) => propsRef.current.onPeerClick?.(peer, el),
+      onPeerMenu: (peer, x, y) => propsRef.current.onPeerMenu?.(peer, x, y),
+      onMeMenu: (x, y) => propsRef.current.onMeMenu?.(x, y),
     });
     avatarsRef.current = avatars;
     if (propsRef.current.identity) avatars.setIdentity(propsRef.current.identity.look, propsRef.current.identity.name);
@@ -485,6 +491,14 @@ export function WorldMap(props: Props) {
       const p = plotAt(e);
       if (p) propsRef.current.onPlotClick(p);
       else if (map.getZoom() >= AVATAR_MIN_ZOOM) avatars.walkTo(e.lngLat.lng, e.lngLat.lat); // tap the ground to walk there
+    });
+
+    // Right-click on the ground: the map menu ("Move to"). Not while drawing a claim.
+    map.on('contextmenu', (e: MapMouseEvent) => {
+      if (propsRef.current.claimMode) return;
+      e.preventDefault();
+      e.originalEvent.preventDefault();
+      propsRef.current.onGroundMenu?.(e.lngLat.lng, e.lngLat.lat, e.originalEvent.clientX, e.originalEvent.clientY);
     });
 
     // Beacon pulse animation. Changing a paint property redraws the whole map, so it runs only while a beacon plot

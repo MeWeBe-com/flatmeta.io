@@ -40,6 +40,7 @@ import { NavMenu } from '../nav-menu';
 // M2: panels that start closed load when they open, so a phone's first screen hydrates with less JavaScript.
 const ClaimPanel = dynamic(() => import('./claim-panel').then((m) => m.ClaimPanel), { ssr: false });
 const PeerCard = dynamic(() => import('./peer-card').then((m) => m.PeerCard), { ssr: false });
+import { MapContextMenu, type MapMenu } from './map-context-menu';
 const PlotSheet = dynamic(() => import('./plot-sheet').then((m) => m.PlotSheet), { ssr: false });
 const SearchPalette = dynamic(() => import('./search-palette').then((m) => m.SearchPalette), { ssr: false });
 const Tour = dynamic(() => import('./tour').then((m) => m.Tour), { ssr: false });
@@ -198,6 +199,67 @@ export function WorldExperience({ stats }: { stats: { plots: number; showcase: n
   // ── Where I start (see lib/spawn.ts): saved spot → this device → approximate (Cloudflare) → country → Home plaza.
   // Precise geolocation is offered after a friendly prompt and glides me there when it arrives.
   const { toast } = useGame();
+
+  // 2 Dec 2026: context menus. Right-click the ground for "Move to"; right-click (desktop) or long-press (touch) a
+  // character for its menu. A move is a teleport, sent to other players like any other move (live.sendMove).
+  const [menu, setMenu] = useState<MapMenu | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const moveTo = useCallback((lng: number, lat: number) => {
+    const m = map.current;
+    if (!m) return;
+    m.teleportMe(lng, lat);
+    if (m.getZoom() < AVATAR_MIN_ZOOM) m.flyTo(lng, lat, 15); // characters show from City level up
+  }, []);
+  const goToPlotOf = useCallback(
+    async (username: string, name: string) => {
+      const d = await fetch(`/api/v1/users/${encodeURIComponent(username)}`)
+        .then((r) => (r.ok ? (r.json() as Promise<{ plots?: Plot[] }>) : null))
+        .catch(() => null);
+      const plot = d?.plots?.[0];
+      if (!plot) return toast({ kind: 'info', title: `${name} has no public plot yet.` });
+      map.current?.fitBounds(plot.bounds, 17);
+      setOpenPlot(plot.id);
+    },
+    [toast],
+  );
+  const onGroundMenu = useCallback((lng: number, lat: number, x: number, y: number) => {
+    setMenu({ x, y, title: 'This spot', items: [{ label: 'Move to', onSelect: () => moveTo(lng, lat) }] });
+  }, [moveTo]);
+  const onPeerMenu = useCallback(
+    (p: Peer, x: number, y: number) => {
+      const items: MapMenu['items'] = [];
+      if (p.username) {
+        const username = p.username;
+        items.push({ label: 'View profile', onSelect: () => router.push(`/u/${username}`) });
+        items.push({ label: 'Chat', onSelect: () => (me.user ? setChatWith(username) : openSignIn('Sign in to chat.')) });
+        items.push({ label: 'Go to their plot', onSelect: () => void goToPlotOf(username, p.name) });
+      }
+      // Next to them (a few metres south), not on top of them.
+      items.push({ label: 'Move here', onSelect: () => moveTo(p.lng, p.lat - 0.00006) });
+      items.push({ label: 'Show card', onSelect: () => setPeer(p) });
+      setMenu({ x, y, title: p.name, items });
+    },
+    [goToPlotOf, me.user, moveTo, openSignIn, router],
+  );
+  const onMeMenu = useCallback(
+    (x: number, y: number) => {
+      const items: MapMenu['items'] = [
+        {
+          label: 'Center on me',
+          onSelect: () => {
+            const pos = map.current?.myPosition();
+            if (pos) map.current?.flyTo(pos.lng, pos.lat, Math.max(map.current.getZoom(), 16));
+          },
+        },
+      ];
+      if (me.user) {
+        items.push({ label: 'Edit my character', onSelect: () => router.push('/dashboard/settings') });
+        items.push({ label: 'My plots', onSelect: () => router.push('/dashboard') });
+      } else items.push({ label: 'Sign in to save my character', onSelect: () => openSignIn() });
+      setMenu({ x, y, title: 'You', items });
+    },
+    [me.user, openSignIn, router],
+  );
   const [spawn, setSpawn] = useState<Spawn | null>(null);
   const [askGeo, setAskGeo] = useState(false);
   const [locating, setLocating] = useState(false);
@@ -415,6 +477,9 @@ export function WorldExperience({ stats }: { stats: { plots: number; showcase: n
         identity={identity}
         onAvatarMove={live.sendMove}
         onPeerClick={(p) => setPeer(p)}
+        onPeerMenu={onPeerMenu}
+        onMeMenu={onMeMenu}
+        onGroundMenu={onGroundMenu}
         onViewChange={(v) => {
           setZoom(v.zoom);
           center.current = { lng: v.lng, lat: v.lat };
@@ -514,6 +579,8 @@ export function WorldExperience({ stats }: { stats: { plots: number; showcase: n
         </div>
       )}
 
+
+      <MapContextMenu menu={menu} onClose={closeMenu} />
 
       {peer && !claimMode && !openPlot && (
         <ErrorBoundary name="PeerCard">

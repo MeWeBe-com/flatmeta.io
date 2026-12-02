@@ -103,6 +103,38 @@ test('both players see each other on the map', async () => {
   await expect(b.page.locator('.fm-avatar', { hasText: 'Ana' })).toBeVisible();
 });
 
+test('2 Dec: right-click on another character opens its menu; "Move here" puts me next to them', async () => {
+  const ana = b.page.locator('.fm-avatar', { hasText: 'Ana' }).locator('.fm-face');
+  await ana.click({ button: 'right' });
+  const menu = b.page.getByRole('menu', { name: 'Ana' });
+  await expect(menu).toBeVisible();
+  for (const item of ['View profile', 'Chat', 'Go to their plot', 'Move here', 'Show card']) await expect(menu.getByRole('menuitem', { name: item })).toBeVisible();
+  await menu.getByRole('menuitem', { name: 'Move here' }).click();
+  await expect(menu).toBeHidden();
+  const me = b.page.locator('.fm-avatar-me');
+  await expect.poll(async () => Math.abs(Number(await me.getAttribute('data-lat')) - (SPOT.lat - 0.00006)), { timeout: 10_000 }).toBeLessThan(0.0005);
+  // Esc closes the menu without doing anything.
+  await ana.click({ button: 'right' });
+  await expect(menu).toBeVisible();
+  await b.page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+});
+
+test('2 Dec: a chat bubble shows HTML as plain text and caps long messages', async () => {
+  const tag = stamp();
+  const text = `<b>${tag}</b> ${'long '.repeat(40)}`;
+  await chatButton(a).click();
+  await a.page.getByLabel('Message').fill(text);
+  await a.page.getByLabel('Message').press('Enter');
+  // The server strips tags from chat (stripText) and the bubble sets plain text: no <b> element, no tag text.
+  const bubble = b.page.locator('.fm-bubble', { hasText: tag });
+  await expect(bubble).toBeAttached({ timeout: 10_000 });
+  expect(await bubble.locator('b').count()).toBe(0);
+  expect(await bubble.textContent()).not.toContain('<b>');
+  expect([...((await bubble.textContent()) ?? '')].length).toBeLessThanOrEqual(90);
+  await a.page.getByRole('button', { name: 'Close chat' }).click();
+});
+
 test('nearby chat reaches the other player live', async () => {
   const text = `Hola from Ana ${stamp()}`;
   await chatButton(a).click();

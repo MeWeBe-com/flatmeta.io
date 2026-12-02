@@ -1,5 +1,6 @@
 import { Marker, type Map as MLMap } from 'maplibre-gl';
 import type { AvatarLook, Peer } from '@/lib/types';
+import { attachLongPress, bubbleText } from '@/lib/map-menu';
 
 /** Avatars are shown from the City level up (zoom 6.5), so the World level stays a clean globe. */
 import { AVATAR_MIN_ZOOM } from './constants';
@@ -19,6 +20,8 @@ interface Entry {
   bubbleTimer?: ReturnType<typeof setTimeout>;
   emoteEl?: HTMLElement;
   emoteTimer?: ReturnType<typeof setTimeout>;
+  /** Removes the long-press listeners (character menu). */
+  dispose?: () => void;
 }
 
 /** WASD and the arrow keys walk (G9). */
@@ -67,7 +70,14 @@ export class AvatarLayer {
 
   constructor(
     private map: MLMap,
-    private cb: { onMove: (lat: number, lng: number) => void; onPeerClick: (peer: Peer, el: HTMLElement) => void },
+    private cb: {
+      onMove: (lat: number, lng: number) => void;
+      onPeerClick: (peer: Peer, el: HTMLElement) => void;
+      /** Right-click (desktop) or long-press (touch) on another character: its menu at screen point (x, y). */
+      onPeerMenu?: (peer: Peer, x: number, y: number) => void;
+      /** The same on my own character. */
+      onMeMenu?: (x: number, y: number) => void;
+    },
   ) {
     this.raf = requestAnimationFrame(this.tick);
     window.addEventListener('keydown', this.onKeyDown);
@@ -129,18 +139,27 @@ export class AvatarLayer {
       el.setAttribute('role', 'button');
       el.tabIndex = 0;
       el.setAttribute('aria-label', `${p.name}, level ${p.level}`);
+      const current = () => this.peers.get(p.id)?.peer ?? p;
+      // The character menu: right-click on desktop, long-press on touch screens (2 Dec 2026).
+      const lp = attachLongPress(el, (x, y) => this.cb.onPeerMenu?.(current(), x, y));
       const open = (ev: Event) => {
         ev.stopPropagation();
-        const cur = this.peers.get(p.id)?.peer ?? p;
-        this.cb.onPeerClick(cur, el);
+        if (lp.consumeLongPress()) return; // the long-press opened the menu; its click must not also open the card
+        this.cb.onPeerClick(current(), el);
       };
       el.addEventListener('click', open);
       el.addEventListener('keydown', (ev) => (ev.key === 'Enter' || ev.key === ' ') && open(ev));
+      el.addEventListener('contextmenu', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        this.cb.onPeerMenu?.(current(), (ev as MouseEvent).clientX, (ev as MouseEvent).clientY);
+      });
       const marker = new Marker({ element: el, anchor: 'bottom' }).setLngLat([p.lng, p.lat]).addTo(this.map);
-      this.peers.set(p.id, { marker, el, bubble, cur: [p.lng, p.lat], target: [p.lng, p.lat], peer: p });
+      this.peers.set(p.id, { marker, el, bubble, cur: [p.lng, p.lat], target: [p.lng, p.lat], peer: p, dispose: lp.dispose });
     }
     for (const [id, e] of this.peers) {
       if (!seen.has(id)) {
+        e.dispose?.();
         e.marker.remove();
         if (e.bubbleTimer) clearTimeout(e.bubbleTimer);
         this.peers.delete(id);
@@ -154,7 +173,8 @@ export class AvatarLayer {
     if (userId === null || userId === 'me') entry = this.me ?? undefined;
     else entry = [...this.peers.values()].find((e) => e.peer?.userId === userId);
     if (!entry) return;
-    entry.bubble.textContent = text.length > 90 ? `${text.slice(0, 88)}…` : text;
+    // textContent, never innerHTML: a message is shown as plain text (lib/map-menu.ts caps and tidies it).
+    entry.bubble.textContent = bubbleText(text);
     entry.el.classList.add('fm-talking');
     if (entry.bubbleTimer) clearTimeout(entry.bubbleTimer);
     entry.bubbleTimer = setTimeout(() => entry.el.classList.remove('fm-talking'), 6500);
@@ -216,7 +236,10 @@ export class AvatarLayer {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.clearKeys);
-    for (const e of this.peers.values()) e.marker.remove();
+    for (const e of this.peers.values()) {
+      e.dispose?.();
+      e.marker.remove();
+    }
     this.peers.clear();
     this.removeMe();
   }
@@ -227,7 +250,18 @@ export class AvatarLayer {
     const { el, bubble } = buildEl(this.look, this.name, true);
     el.style.display = this.visible ? '' : 'none';
     const marker = new Marker({ element: el, anchor: 'bottom' }).setLngLat(pos).addTo(this.map);
-    this.me = { marker, el, bubble, cur: pos, target: pos };
+    // My own character's menu: right-click or long-press.
+    const lp = attachLongPress(el, (x, y) => this.cb.onMeMenu?.(x, y));
+    el.addEventListener('contextmenu', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.cb.onMeMenu?.((ev as MouseEvent).clientX, (ev as MouseEvent).clientY);
+    });
+    el.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      lp.consumeLongPress();
+    });
+    this.me = { marker, el, bubble, cur: pos, target: pos, dispose: lp.dispose };
     this.markPos(el, pos); // also when the marker is rebuilt (new name or look) without moving
     if (announce) this.emit(true);
   }
@@ -240,6 +274,7 @@ export class AvatarLayer {
 
   private removeMe() {
     if (!this.me) return;
+    this.me.dispose?.();
     this.me.marker.remove();
     if (this.me.bubbleTimer) clearTimeout(this.me.bubbleTimer);
     this.me = null;

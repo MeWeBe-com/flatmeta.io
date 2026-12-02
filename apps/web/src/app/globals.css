@@ -223,7 +223,9 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
 .fm-avatar { display: grid; justify-items: center; width: max-content; pointer-events: none; transform-origin: bottom center; user-select: none; -webkit-tap-highlight-color: transparent; }
 .fm-avatar .fm-face { pointer-events: auto; cursor: pointer; }
 .fm-avatar .fm-face::before { content: ''; position: absolute; inset: -7px; border-radius: 999px; } /* 34 px face, 2 px border: a 44 px target */
-.fm-avatar-me .fm-face { cursor: default; }
+.fm-avatar-me .fm-face { cursor: context-menu; }
+/* Long-press opens the character menu: no text-selection callout or native menu on touch screens. */
+.fm-avatar .fm-face { -webkit-touch-callout: none; touch-action: manipulation; }
 .fm-avatar .fm-name, .fm-avatar .fm-acc { pointer-events: none; }
 .fm-avatar .fm-face { width: 34px; height: 34px; border-radius: 999px; display: grid; place-items: center; font-size: 19px; line-height: 1; background: color-mix(in srgb, var(--av) 35%, #0b1020); border: 2px solid var(--av); box-shadow: 0 4px 14px rgb(0 0 0 / .45), 0 0 0 3px rgb(11 16 32 / .35); position: relative; }
 .fm-avatar .fm-acc { position: absolute; top: -9px; right: -6px; font-size: 13px; }
@@ -231,7 +233,7 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
 .fm-avatar-me .fm-face { border-color: #fff; box-shadow: 0 0 0 3px var(--av), 0 6px 18px rgb(0 0 0 / .5); width: 38px; height: 38px; font-size: 21px; }
 .fm-avatar-me .fm-name { background: var(--av); color: #0b1020; }
 .fm-avatar:focus-visible .fm-face { outline: 3px solid var(--color-teal); outline-offset: 2px; }
-.fm-bubble { position: absolute; bottom: 62px; left: 50%; transform: translateX(-50%) scale(.8); opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; background: #fff; color: #0b1020; font: 500 12px/1.25 var(--font-sans, system-ui); padding: 6px 9px; border-radius: 12px; width: max-content; max-width: 190px; box-shadow: 0 6px 20px rgb(0 0 0 / .4); }
+.fm-bubble { position: absolute; bottom: 62px; left: 50%; transform: translateX(-50%) scale(.8); opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; background: #fff; color: #0b1020; font: 500 12px/1.25 var(--font-sans, system-ui); padding: 6px 9px; border-radius: 12px; width: max-content; max-width: 190px; overflow-wrap: anywhere; white-space: normal; box-shadow: 0 6px 20px rgb(0 0 0 / .4); }
 .fm-bubble::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; background: inherit; transform: translateX(-50%) rotate(45deg); }
 .fm-talking .fm-bubble { opacity: 1; transform: translateX(-50%) scale(1); }
 .fm-walking .fm-face { animation: fm-hop .38s ease-in-out infinite; }
