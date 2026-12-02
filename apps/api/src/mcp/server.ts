@@ -83,7 +83,7 @@ export function createMcpServer(getUser: () => User | null): McpServer {
         kind: z.enum(['any', 'showcase', 'business', 'community']).default('any'),
         limit: z.number().int().min(1).max(25).default(10),
       },
-      annotations: { readOnlyHint: true },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
     async ({ query, country, near, kind, limit }) => {
       const P = schema.plots;
@@ -102,7 +102,7 @@ export function createMcpServer(getUser: () => User | null): McpServer {
 
   server.registerTool(
     'get_plot',
-    { title: 'Get a plot', description: 'Full details of a plot by id or slug, as Markdown.', inputSchema: { idOrSlug: z.string().max(80) }, annotations: { readOnlyHint: true } },
+    { title: 'Get a plot', description: 'Full details of a plot by id or slug, as Markdown.', inputSchema: { idOrSlug: z.string().max(80) }, annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false } },
     async ({ idOrSlug }) => {
       const plot = await loadPlot(idOrSlug);
       if (!plot || (plot.status !== 'active' && plot.status !== 'showcase')) return fail('Plot not found');
@@ -113,7 +113,7 @@ export function createMcpServer(getUser: () => User | null): McpServer {
 
   server.registerTool(
     'list_countries',
-    { title: 'List countries', description: 'Countries with land statistics, busiest first.', inputSchema: { limit: z.number().int().min(1).max(250).default(50) }, annotations: { readOnlyHint: true } },
+    { title: 'List countries', description: 'Countries with land statistics, busiest first.', inputSchema: { limit: z.number().int().min(1).max(250).default(50) }, annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false } },
     async ({ limit }) => {
       const rows = await db.select().from(schema.countries).orderBy(desc(sql`${schema.countries.plotCount} + ${schema.countries.showcaseCount}`)).limit(limit);
       return text(rows.map((c) => ({ code: c.code, name: c.name, flag: flagEmoji(c.code), plots: c.plotCount, showcase: c.showcaseCount, cells: c.cellCount, url: web(`/c/${c.code.toLowerCase()}`) })));
@@ -122,7 +122,7 @@ export function createMcpServer(getUser: () => User | null): McpServer {
 
   server.registerTool(
     'get_country',
-    { title: 'Get a country', description: 'Country stats, featured cities and top plots.', inputSchema: { code: z.string().length(2) }, annotations: { readOnlyHint: true } },
+    { title: 'Get a country', description: 'Country stats, featured cities and top plots.', inputSchema: { code: z.string().length(2) }, annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false } },
     async ({ code }) => {
       const cc = code.toUpperCase();
       const [c] = await db.select().from(schema.countries).where(eq(schema.countries.code, cc));
@@ -136,7 +136,7 @@ export function createMcpServer(getUser: () => User | null): McpServer {
 
   server.registerTool(
     'get_region',
-    { title: 'Get a city', description: 'A featured city (region) and its plots.', inputSchema: { slug: z.string().max(60) }, annotations: { readOnlyHint: true } },
+    { title: 'Get a city', description: 'A featured city (region) and its plots.', inputSchema: { slug: z.string().max(60) }, annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false } },
     async ({ slug }) => {
       const [r] = await db.select().from(schema.regions).where(eq(schema.regions.slug, slug));
       if (!r) return fail('City not found. Use list_countries / get_country to discover city slugs.');
@@ -152,7 +152,7 @@ export function createMcpServer(getUser: () => User | null): McpServer {
       title: 'Check availability and price',
       description: 'Quote for a width×height plot centred on a coordinate: tier, price, whether it is free (Homestead) and whether any cell is taken.',
       inputSchema: { lat: z.number().min(-85).max(85), lng: z.number().min(-180).max(180), width: z.number().int().min(1).max(20), height: z.number().int().min(1).max(20) },
-      annotations: { readOnlyHint: true },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
     async ({ lat, lng, width, height }) => {
       const q = await quoteFor(getUser(), rectAround(lng, lat, width, height));
@@ -166,7 +166,7 @@ export function createMcpServer(getUser: () => User | null): McpServer {
       title: 'Suggest where to claim',
       description: 'Ranked free spots for a goal (e.g. "visible spot for my café in Lisbon" or "cheap quiet plot by the sea").',
       inputSchema: { goal: z.string().min(3).max(300), country: z.string().length(2).optional(), lat: z.number().optional(), lng: z.number().optional() },
-      annotations: { readOnlyHint: true },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
     async (input) => {
       const { suggestions } = await suggestPlots(getUser(), input);
@@ -176,7 +176,7 @@ export function createMcpServer(getUser: () => User | null): McpServer {
 
   server.registerTool(
     'get_leaderboard',
-    { title: 'Leaderboard', description: `Leaderboards: ${BOARDS.join(', ')}. Country boards need a country code.`, inputSchema: { board: z.enum(BOARDS as [string, ...string[]]), country: z.string().length(2).optional(), limit: z.number().int().min(1).max(50).default(10) }, annotations: { readOnlyHint: true } },
+    { title: 'Leaderboard', description: `Leaderboards: ${BOARDS.join(', ')}. Country boards need a country code.`, inputSchema: { board: z.enum(BOARDS as [string, ...string[]]), country: z.string().length(2).optional(), limit: z.number().int().min(1).max(50).default(10) }, annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false } },
     async ({ board, country, limit }) => {
       const res = await top(board as (typeof BOARDS)[number], { country: country?.toUpperCase(), limit });
       return text(res.rows.map((r) => ({ rank: r.rank, score: r.score, name: r.user?.displayName ?? r.plot?.title, url: r.user ? web(`/u/${r.user.username}`) : r.plot ? web(`/p/${r.plot.slug}`) : null })));
@@ -185,7 +185,7 @@ export function createMcpServer(getUser: () => User | null): McpServer {
 
   server.registerTool(
     'list_my_plots',
-    { title: 'List my plots', description: 'Plots owned by the API key holder (personally or through organisations).', inputSchema: {}, annotations: { readOnlyHint: true } },
+    { title: 'List my plots', description: 'Plots owned by the API key holder (personally or through organisations).', inputSchema: {}, annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false } },
     async () => {
       const user = requireUser();
       const orgIds = (await db.select({ id: schema.orgMembers.orgId }).from(schema.orgMembers).where(eq(schema.orgMembers.userId, user.id))).map((r) => r.id);
@@ -204,7 +204,7 @@ export function createMcpServer(getUser: () => User | null): McpServer {
       title: 'Update one of my plots',
       description: 'Edit title, tagline, Markdown description, links (max 5), call-to-action, category, tags or theme colours of a plot you own.',
       inputSchema: { id: z.uuid(), fields: PlotPatch.pick({ title: true, tagline: true, descriptionMd: true, links: true, cta: true, category: true, tags: true, theme: true }) },
-      annotations: { destructiveHint: false, idempotentHint: true },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ id, fields }) => {
       const user = requireUser();
@@ -223,7 +223,7 @@ export function createMcpServer(getUser: () => User | null): McpServer {
       title: 'Claim a plot',
       description: 'Claims a width×height plot centred on a coordinate. Free when it fits the user’s free allowance, bonus squares or Homestead; otherwise returns a checkout link the human must open to pay.',
       inputSchema: { lat: z.number().min(-85).max(85), lng: z.number().min(-180).max(180), width: z.number().int().min(1).max(20), height: z.number().int().min(1).max(20), title: z.string().min(2).max(80) },
-      annotations: { destructiveHint: false },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     async ({ lat, lng, width, height, title }) => {
       const user = requireUser();
@@ -254,7 +254,7 @@ export function createMcpServer(getUser: () => User | null): McpServer {
       title: 'Ask FlatMeta',
       description: 'A short answer to a natural-language question about places on the map ("cafés in Lisbon", "where is Volvo on FlatMeta?"), with the matching plots and their links.',
       inputSchema: { question: z.string().min(2).max(300) },
-      annotations: { readOnlyHint: true },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
     async ({ question }) => {
       const { runSearch } = await import('../routes/search.js');
@@ -270,7 +270,7 @@ export function createMcpServer(getUser: () => User | null): McpServer {
       title: 'Find places near a point',
       description: 'Published and showcase plots nearest to a coordinate, with distance in km.',
       inputSchema: { lat: z.number().min(-85).max(85), lng: z.number().min(-180).max(180), limit: z.number().int().min(1).max(25).default(10) },
-      annotations: { readOnlyHint: true },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
     async ({ lat, lng, limit }) => {
       const P = schema.plots;
@@ -292,7 +292,7 @@ export function createMcpServer(getUser: () => User | null): McpServer {
       title: 'Companies with reserved land',
       description: 'Companies with land reserved next to their headquarters (not affiliated with FlatMeta; claimable by the company). Filter by country or name.',
       inputSchema: { country: z.string().length(2).optional(), query: z.string().max(80).optional(), limit: z.number().int().min(1).max(50).default(20) },
-      annotations: { readOnlyHint: true },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
     async ({ country, query, limit }) => {
       const P = schema.plots;
@@ -311,7 +311,7 @@ export function createMcpServer(getUser: () => User | null): McpServer {
       title: 'Open houses happening now',
       description: 'Plots whose owners are hosting an open house right now, with how many people are there.',
       inputSchema: {},
-      annotations: { readOnlyHint: true },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
     async () => {
       const { liveOpenHouses } = await import('../services/open-houses.js');
