@@ -105,10 +105,19 @@ export async function stripeSessionForOrder(order: Order, user: User): Promise<s
     customer: await customerFor(user, input.orgId),
     client_reference_id: orderId,
     metadata: { orderId, kind: input.kind },
-    payment_intent_data: { metadata: { orderId, kind: input.kind } },
+    payment_intent_data: { metadata: { orderId, kind: input.kind }, description: `${config.APP_NAME}: ${input.items.map((i) => i.description).join(', ')}`.slice(0, 200) },
     line_items: input.items.map((i) => ({
       quantity: i.quantity ?? 1,
-      price_data: { currency: config.CURRENCY, unit_amount: i.amountCents, product_data: { name: i.description.slice(0, 120) } },
+      // Stripe shows only the account name (MeWeBe Limited): the product name carries the brand so the payment page and
+      // the receipt say this is a FlatMeta purchase ("FlatMeta: 9 cells of O-tier land · My plot").
+      price_data: {
+        currency: config.CURRENCY,
+        unit_amount: i.amountCents,
+        product_data: {
+          name: `${config.APP_NAME}: ${i.description}`.slice(0, 120),
+          description: `One-off purchase on flatmeta.io (${config.APP_NAME}, run by MeWeBe Limited).`,
+        },
+      },
     })),
     automatic_tax: { enabled: config.STRIPE_AUTOMATIC_TAX },
     expires_at: Math.floor(Date.now() / 1000) + 30 * 60 + 60,

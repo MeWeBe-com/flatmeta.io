@@ -34,7 +34,8 @@ export function PricingClient({ data }: { data: Plans }) {
     if (!me.user) return openSignIn(`Sign in to start ${plan}.`);
     if (org) {
       const target = me.orgs?.find((o) => o.role === 'owner' || o.role === 'admin');
-      if (!target) return router.push(`/dashboard/orgs?create=1&plan=${plan}`);
+      // Keep the billing period the visitor chose (Yearly is the default) through organisation set-up.
+      if (!target) return router.push(`/dashboard/orgs?create=1&plan=${plan}&interval=${yearly ? 'year' : 'month'}`);
       return go(plan, target.id);
     }
     return go(plan);

@@ -95,10 +95,12 @@ function OrgCard({ org }: { org: Org }) {
       setBusy(null);
     }
   };
+  // The period chosen on /pricing (?interval=year|month); yearly is the pricing page's default.
+  const yearly = useSearchParams().get('interval') === 'year';
   const billing = async (plan?: string) => {
     setBusy(plan ?? 'portal');
     try {
-      const r = plan ? await post<{ url: string }>('/billing/checkout', { plan, interval: 'month', orgId: org.id }) : await post<{ url: string }>('/billing/portal', { orgId: org.id });
+      const r = plan ? await post<{ url: string }>('/billing/checkout', { plan, interval: yearly ? 'year' : 'month', orgId: org.id }) : await post<{ url: string }>('/billing/portal', { orgId: org.id });
       window.location.href = r.url;
     } catch (e) {
       toast({ kind: 'error', title: e instanceof ApiError ? e.message : 'Billing unavailable' });
@@ -116,8 +118,8 @@ function OrgCard({ org }: { org: Org }) {
         {admin && (
           <div className="flex gap-2">
             {org.plan === 'free' && !PAID_CHECKOUT && <ComingSoon compact text="Business and Brand plans are coming soon." />}
-            {org.plan === 'free' && PAID_CHECKOUT && <button className="btn-primary btn-sm" onClick={() => void billing('business')} disabled={!!busy}><Building2 size={14} /> Business · $29/mo</button>}
-            {org.plan !== 'brand' && PAID_CHECKOUT && <button className="btn-gold btn-sm" onClick={() => void billing('brand')} disabled={!!busy}>Brand · $249/mo</button>}
+            {org.plan === 'free' && PAID_CHECKOUT && <button className="btn-primary btn-sm" onClick={() => void billing('business')} disabled={!!busy}><Building2 size={14} /> {yearly ? 'Business · $290/yr' : 'Business · $29/mo'}</button>}
+            {org.plan !== 'brand' && PAID_CHECKOUT && <button className="btn-gold btn-sm" onClick={() => void billing('brand')} disabled={!!busy}>{yearly ? 'Brand · $2,490/yr' : 'Brand · $249/mo'}</button>}
             {org.plan !== 'free' && <button className="btn-ghost btn-sm" onClick={() => void billing()} disabled={!!busy}><CreditCard size={14} /> Manage billing</button>}
           </div>
         )}
