@@ -2,7 +2,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import type Stripe from 'stripe';
 import { capturePaypalOrder, createPaypalOrder, paypalEnabled } from './paypal.js';
 import { isTestPurchase, recordTestPurchase } from './test-checkout.js';
-import { config, paidCheckout, stripeAccountName, paymentsMock, stripeTestKeyOnProduction } from '../config.js';
+import { config, paidCheckout, portalConfiguration, stripeAccountName, paymentsMock, stripeTestKeyOnProduction } from '../config.js';
 import { db, schema } from '../db/client.js';
 import type { Order, OrderItem, User } from '../db/schema.js';
 import { HttpError, badRequest, comingSoon } from '../lib/errors.js';
@@ -115,7 +115,7 @@ export async function stripeSessionForOrder(order: Order, user: User): Promise<s
         unit_amount: i.amountCents,
         product_data: {
           name: `${config.APP_NAME}: ${i.description}`.slice(0, 120),
-          description: `One-off purchase on flatmeta.io (${config.APP_NAME}, run by MeWeBe Limited).`,
+          description: `One-off purchase on ${config.PRODUCTION_DOMAIN} (${config.APP_NAME}, run by MeWeBe Limited).`,
         },
       },
     })),
@@ -240,7 +240,9 @@ export async function portalUrl(user: User, orgId: string | null): Promise<strin
   requireLiveKeyOnProduction();
   const customer = await customerFor(user, orgId);
   const s = await stripe();
-  const session = await s.billingPortal.sessions.create({ customer: customer!, return_url: web(orgId ? '/dashboard/orgs' : '/dashboard/billing') });
+  // FlatMeta's own portal (headline, the site's own terms), not the account default ("Manage your MeWeBe Limited subscription").
+  const configuration = portalConfiguration();
+  const session = await s.billingPortal.sessions.create({ customer: customer!, return_url: web(orgId ? '/dashboard/orgs' : '/dashboard/billing'), ...(configuration ? { configuration } : {}) });
   return session.url;
 }
 

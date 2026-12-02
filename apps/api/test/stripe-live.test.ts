@@ -128,11 +128,36 @@ describe('checkout and portal', () => {
     expect((calls.find((c) => c.method === 'billingPortal.sessions.create')!.args as { return_url: string }).return_url).toMatch(/\/dashboard\/billing$/);
   });
 
+  it('passes FlatMeta\'s portal configuration: the env value, else the live default only with a live key', async () => {
+    expect(cfg.portalConfiguration({ STRIPE_PORTAL_CONFIGURATION: '', STRIPE_SECRET_KEY: 'sk_live_x' })).toBe('bpc_1Ui75yAbhdFhpdcbgp4I6R8h');
+    expect(cfg.portalConfiguration({ STRIPE_PORTAL_CONFIGURATION: '', STRIPE_SECRET_KEY: 'rk_live_x' })).toBe('bpc_1Ui75yAbhdFhpdcbgp4I6R8h');
+    expect(cfg.portalConfiguration({ STRIPE_PORTAL_CONFIGURATION: '', STRIPE_SECRET_KEY: 'sk_test_x' })).toBeUndefined(); // the live id does not exist in test mode
+    expect(cfg.portalConfiguration({ STRIPE_PORTAL_CONFIGURATION: 'bpc_other', STRIPE_SECRET_KEY: 'sk_test_x' })).toBe('bpc_other');
+    // Through the route: this suite runs with a test key, so no configuration unless the env value is set.
+    const u = await h.login();
+    calls.length = 0;
+    await app.inject({ method: 'POST', url: '/v1/billing/portal', headers: u.headers, payload: {} });
+    expect(calls.find((c) => c.method === 'billingPortal.sessions.create')!.args).not.toHaveProperty('configuration');
+    cfg.config.STRIPE_PORTAL_CONFIGURATION = 'bpc_1Ui75yAbhdFhpdcbgp4I6R8h';
+    try {
+      calls.length = 0;
+      await app.inject({ method: 'POST', url: '/v1/billing/portal', headers: u.headers, payload: {} });
+      expect(calls.find((c) => c.method === 'billingPortal.sessions.create')!.args).toMatchObject({ configuration: 'bpc_1Ui75yAbhdFhpdcbgp4I6R8h' });
+    } finally {
+      cfg.config.STRIPE_PORTAL_CONFIGURATION = '';
+    }
+  });
+
   it('one-time checkout binds the order to the session', async () => {
     const u = await h.login();
     const r = await billing.createCheckout({ user: u.user, orgId: null, kind: 'credits', items: [{ type: 'credits', description: 'Design pack', amountCents: 500 }], successPath: '/ok', cancelPath: '/no' });
     const args = calls.find((c) => c.method === 'checkout.sessions.create')!.args as { mode: string; client_reference_id: string; metadata: { orderId: string } };
     expect(args).toMatchObject({ mode: 'payment', client_reference_id: r.orderId, metadata: { orderId: r.orderId } });
+    // 2 Dec 2026: the Stripe page and receipt say FlatMeta (the seller is MeWeBe Limited).
+    const full = args as unknown as { line_items: { price_data: { product_data: { name: string; description: string } } }[]; payment_intent_data: { description: string } };
+    expect(full.line_items[0]!.price_data.product_data.name).toBe('FlatMeta: Design pack');
+    expect(full.line_items[0]!.price_data.product_data.description).toMatch(/flatmeta\.io/);
+    expect(full.payment_intent_data.description).toBe('FlatMeta: Design pack');
   });
 });
 

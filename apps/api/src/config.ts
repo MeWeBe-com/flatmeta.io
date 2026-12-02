@@ -94,6 +94,9 @@ const schema = z.object({
   // The exact name of the Stripe account the keys must belong to (payments:check and Admin → Overview check it).
   // Empty = APP_NAME. Set it when several sites share one account, e.g. STRIPE_ACCOUNT_NAME=Mewebe.com Sites.
   STRIPE_ACCOUNT_NAME: z.string().trim().default(''),
+  // FlatMeta's own Stripe customer-portal configuration (headline, flatmeta.io terms, the six FlatMeta prices).
+  // Empty = bpc_1Ui75yAbhdFhpdcbgp4I6R8h with a live key (it exists only in the live account), none with a test key.
+  STRIPE_PORTAL_CONFIGURATION: z.string().trim().regex(/^(bpc_[A-Za-z0-9]+)?$/).default(''),
   // Show sign-in codes on screen (and in the log) instead of emailing them. auto = only when no SMTP is set
   // and APP_ENV is not production. Never allowed in production.
   DEV_CODE_ECHO: z.enum(['auto', 'true', 'false']).default('auto'),
@@ -330,4 +333,12 @@ export const moderationProvider = (): 'openai' | 'anthropic' | 'heuristic' => {
 /** The Stripe account name the keys must belong to: STRIPE_ACCOUNT_NAME, or APP_NAME when that is empty. */
 export function stripeAccountName(c: Pick<Config, 'STRIPE_ACCOUNT_NAME' | 'APP_NAME'> = config): string {
   return c.STRIPE_ACCOUNT_NAME || c.APP_NAME;
+}
+
+/** 2 Dec 2026: FlatMeta's live Stripe portal configuration (not a secret). */
+export const DEFAULT_PORTAL_CONFIGURATION = 'bpc_1Ui75yAbhdFhpdcbgp4I6R8h';
+/** The portal configuration to pass to Stripe: STRIPE_PORTAL_CONFIGURATION, else the default with a live key. */
+export function portalConfiguration(c: Pick<Config, 'STRIPE_PORTAL_CONFIGURATION' | 'STRIPE_SECRET_KEY'> = config): string | undefined {
+  if (c.STRIPE_PORTAL_CONFIGURATION) return c.STRIPE_PORTAL_CONFIGURATION;
+  return stripeModeFor(c.STRIPE_SECRET_KEY) === 'live' ? DEFAULT_PORTAL_CONFIGURATION : undefined;
 }
