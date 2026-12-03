@@ -1,4 +1,5 @@
 'use client';
+import { useAiDesigns } from '@/lib/features';
 
 import { ComingSoon } from '@/components/coming-soon';
 import { SeoPreview } from '@/components/plot/seo-preview';
@@ -302,6 +303,7 @@ function Editor() {
 }
 
 function Designer({ plot, onApplied, credits, unlimited }: { plot: Plot; onApplied: (p: Plot) => void; credits: number; unlimited: boolean }) {
+  const aiDesigns = useAiDesigns(); // QA Wave C: Design Packs only while AI can deliver them
   const [brief, setBrief] = useState(plot.tagline ?? '');
   const [name, setName] = useState(plot.title);
   const [style, setStyle] = useState(STYLES[0]!);
@@ -364,7 +366,7 @@ function Designer({ plot, onApplied, credits, unlimited }: { plot: Plot; onAppli
       {credits <= 0 && !unlimited ? (
         <div className="rounded-xl p-3 bg-[rgb(255_201_77/.1)] text-sm flex items-center gap-3">
           <span className="flex-1">You’re out of AI designs this month.{!PAID_CHECKOUT && ' More arrive at the start of next month; Design Packs are coming soon.'}</span>
-          {PAID_CHECKOUT && <button className="btn-gold btn-sm" onClick={async () => { const r = await post<{ checkoutUrl: string }>('/billing/credits'); window.location.href = r.checkoutUrl; }}>Get 25 more · $5</button>}
+          {PAID_CHECKOUT && aiDesigns && <button className="btn-gold btn-sm" onClick={async () => { const r = await post<{ checkoutUrl: string }>('/billing/credits'); window.location.href = r.checkoutUrl; }}>Get 25 more · $5</button>}
           {PAID_CHECKOUT && <Link href="/pricing" className="btn-ghost btn-sm">Go Plus</Link>}
         </div>
       ) : (

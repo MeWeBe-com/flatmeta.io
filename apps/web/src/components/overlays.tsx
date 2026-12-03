@@ -1,4 +1,5 @@
 'use client';
+import { useAiDesigns } from '@/lib/features';
 
 import Link from 'next/link';
 import { clearReferral, signupSource, storedReferral } from '@/lib/referral';
@@ -237,6 +238,7 @@ export function GlobalOverlays() {
  * checkout returns to the same page with the feature unlocked. While payments are off it says "coming soon".
  */
 function UpgradeDialog() {
+  const aiDesigns = useAiDesigns(); // QA Wave C: Design Packs only while AI can deliver them
   const { me, openSignIn } = useSession();
   const { toast } = useGame();
   const [hit, setHit] = useState<{ message: string; upsell: 'plus' | 'business' | 'credits' } | null>(null);
@@ -300,7 +302,7 @@ function UpgradeDialog() {
           </>
         ) : (
           <Link href={hit.upsell === 'credits' ? '/dashboard/billing' : '/pricing'} className="btn-primary w-full" onClick={close}>
-            {hit.upsell === 'credits' ? 'Get a Design Pack ($5) or Plus' : 'See the Business plan'}
+            {hit.upsell === 'credits' ? (aiDesigns ? 'Get a Design Pack ($5) or Plus' : 'See Plus') : 'See the Business plan'}
           </Link>
         )}
         <button type="button" className="text-xs muted underline w-full" onClick={close}>Not now</button>

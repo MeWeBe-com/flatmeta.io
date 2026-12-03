@@ -1,3 +1,4 @@
+import type { AiGrant } from './spend.js';
 import { z } from 'zod';
 import type { Plot } from '../db/schema.js';
 import { countryName, nearestCity } from '../lib/geo.js';
@@ -104,10 +105,11 @@ export function heuristicDesigns(plot: Plot, input: DesignBrief): DesignVariatio
   });
 }
 
-export async function designVariations(plot: Plot, input: DesignBrief): Promise<{ variations: DesignVariation[]; provider: string }> {
+export async function designVariations(plot: Plot, input: DesignBrief, grant: AiGrant | null = null): Promise<{ variations: DesignVariation[]; provider: string }> {
   const city = nearestCity(plot.centerLat, plot.centerLng, 40)?.city.name;
   const place = [city, plot.countryCode ? countryName(plot.countryCode) : null].filter(Boolean).join(', ') || 'open water';
   const out = await generateJson({
+    grant, // without a grant (free credit, kill switch, cap reached) no paid call is made: the templates below
     schema: DesignSet,
     system:
       'You are the AI Plot Designer for FlatMeta, a playful, beautiful world map where people and businesses own plots of land and publish a small page about them. Write warm, specific, original copy in British English. Never invent facts about real organisations, never use real slogans, no prices, no claims of partnership. Descriptions are Markdown (short paragraphs, optional bullet list), 60–140 words. Colours must look great on a dark navy map (#0B1020): vivid primary, warm accent. imagePrompt describes an ORIGINAL illustration for the plot cover (cosy isometric or painterly scene, 3:2), never logos, text or real people. Pick the motif that best fits.',
@@ -118,11 +120,11 @@ export async function designVariations(plot: Plot, input: DesignBrief): Promise<
 }
 
 /** Full design run: copy + one cover image per variation. */
-export async function runDesign(plot: Plot, input: DesignBrief, ownerUserId: string | null, jobId: string) {
-  const { variations, provider } = await designVariations(plot, input);
+export async function runDesign(plot: Plot, input: DesignBrief, ownerUserId: string | null, jobId: string, grant: AiGrant | null = null) {
+  const { variations, provider } = await designVariations(plot, input, grant);
   const withImages = [];
   for (const [i, v] of variations.entries()) {
-    const img = await generateImage({ id: `${jobId}-${i}`, prompt: v.imagePrompt, palette: v.palette, motif: v.motif, ownerUserId, folder: 'designs' });
+    const img = await generateImage({ id: `${jobId}-${i}`, prompt: v.imagePrompt, palette: v.palette, motif: v.motif, ownerUserId, folder: 'designs', grant });
     withImages.push({ ...v, image: { mediaId: img.id, url: img.url, thumbUrl: img.thumbUrl, provider: img.provider, pending: !!img.pending } });
   }
   return { variations: withImages, provider };

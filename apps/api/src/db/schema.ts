@@ -116,6 +116,8 @@ export const users = pgTable(
     homesteadUsed: boolean('homestead_used').notNull().default(false),
     aiCreditsUsed: integer('ai_credits_used').notNull().default(0),
     aiCreditsBonus: integer('ai_credits_bonus').notNull().default(0),
+    // Design Pack credits (paid): the only bonus credits that may use the paid AI API (ai/spend.ts, migration 0017).
+    aiCreditsPaid: integer('ai_credits_paid').notNull().default(0),
     aiPeriod: text('ai_period'),
     stripeCustomerId: text('stripe_customer_id'),
     bannedAt: ts('banned_at'),

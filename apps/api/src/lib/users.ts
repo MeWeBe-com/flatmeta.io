@@ -1,4 +1,5 @@
-import { count, eq, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import type { CreditSource } from '../ai/spend.js';
 import { db, schema } from '../db/client.js';
 import type { User } from '../db/schema.js';
 import { PLANS, type PlanKey } from './pricing.js';
@@ -104,24 +105,64 @@ export async function aiCreditsStatus(user: User) {
   const period = monthKey();
   const used = user.aiPeriod === period ? user.aiCreditsUsed : 0;
   const unlimited = user.role === 'admin';
-  return { monthly, used, bonus: user.aiCreditsBonus, remaining: unlimited ? 9999 : Math.max(0, monthly - used) + user.aiCreditsBonus, period, unlimited };
+  const paid = user.aiCreditsPaid ?? 0;
+  return { monthly, used, bonus: user.aiCreditsBonus, paid, remaining: unlimited ? 9999 : Math.max(0, monthly - used) + user.aiCreditsBonus + paid, period, unlimited };
 }
 
-/** Uses one AI credit (monthly first, then bonus). Returns false when none are left. */
-export async function consumeAiCredit(user: User): Promise<boolean> {
-  const s = await aiCreditsStatus(user);
-  if (s.unlimited) return true;
-  if (s.remaining <= 0) return false;
-  if (s.used < s.monthly) {
-    await db
-      .update(schema.users)
-      .set({
-        aiCreditsUsed: user.aiPeriod === s.period ? sql`${schema.users.aiCreditsUsed} + 1` : 1,
-        aiPeriod: s.period,
-      })
-      .where(eq(schema.users.id, user.id));
-  } else {
-    await db.update(schema.users).set({ aiCreditsBonus: sql`greatest(0, ${schema.users.aiCreditsBonus} - 1)` }).where(eq(schema.users.id, user.id));
+/**
+ * The plan behind an ACTIVE Stripe subscription (the person's, or one of their organisations'), with the most monthly
+ * designs. Plans set by an admin or granted for a while are not paid for, so they don't count (owner rule, 3 Dec 2026).
+ */
+export async function paidPlanFor(user: User): Promise<PlanKey | null> {
+  const rows = await db
+    .select({ plan: schema.subscriptions.plan })
+    .from(schema.subscriptions)
+    .where(
+      and(
+        eq(schema.subscriptions.status, 'active'),
+        or(
+          and(eq(schema.subscriptions.userId, user.id), isNull(schema.subscriptions.orgId)),
+          inArray(schema.subscriptions.orgId, db.select({ id: schema.orgMembers.orgId }).from(schema.orgMembers).where(eq(schema.orgMembers.userId, user.id))),
+        ),
+      ),
+    );
+  let best: PlanKey | null = null;
+  for (const r of rows) {
+    const p = r.plan as PlanKey;
+    if (p in PLANS && (!best || PLANS[p].aiCredits > PLANS[best].aiCredits)) best = p;
   }
-  return true;
+  return best;
+}
+
+export type AiCreditUse = { ok: false } | { ok: true; source: CreditSource; plan: PlanKey | null };
+
+/**
+ * Uses one AI design credit and says where it came from, so only paid ones may use the paid AI API (ai/spend.ts).
+ * Order: a paid plan's monthly designs, then Design Pack credits (paid), then free monthly designs, then free gifts.
+ * The free monthly allowance stays a hard per-account cap per calendar month (users.ai_credits_used / ai_period).
+ */
+export async function consumeAiCredit(user: User): Promise<AiCreditUse> {
+  const s = await aiCreditsStatus(user);
+  if (s.unlimited) return { ok: true, source: 'admin', plan: null };
+  if (s.remaining <= 0) return { ok: false };
+  const useMonthly = async () =>
+    db
+      .update(schema.users)
+      .set({ aiCreditsUsed: user.aiPeriod === s.period ? sql`${schema.users.aiCreditsUsed} + 1` : 1, aiPeriod: s.period })
+      .where(eq(schema.users.id, user.id));
+  const paidPlan = await paidPlanFor(user);
+  if (paidPlan && s.used < PLANS[paidPlan].aiCredits) {
+    await useMonthly();
+    return { ok: true, source: 'plan-paid', plan: paidPlan };
+  }
+  if (s.paid > 0) {
+    await db.update(schema.users).set({ aiCreditsPaid: sql`greatest(0, ${schema.users.aiCreditsPaid} - 1)` }).where(eq(schema.users.id, user.id));
+    return { ok: true, source: 'pack', plan: null };
+  }
+  if (s.used < s.monthly) {
+    await useMonthly();
+    return { ok: true, source: 'plan-free', plan: null };
+  }
+  await db.update(schema.users).set({ aiCreditsBonus: sql`greatest(0, ${schema.users.aiCreditsBonus} - 1)` }).where(eq(schema.users.id, user.id));
+  return { ok: true, source: 'gift', plan: null };
 }

@@ -10,6 +10,8 @@ import { GOOGLE_AUTH } from './config';
  */
 export interface Features {
   googleAuth: boolean;
+  /** AI Design Packs are on sale: a paid AI model can deliver them (QA Wave C, owner cost-control rule). */
+  aiDesigns: boolean;
 }
 
 let cached: Features | null = null;
@@ -19,7 +21,7 @@ export function loadFeatures(): Promise<Features | null> {
   if (cached) return Promise.resolve(cached);
   pending ??= fetch('/api/v1/features', { credentials: 'omit' })
     .then((r) => (r.ok ? (r.json() as Promise<Partial<Features>>) : null))
-    .then((f) => (f ? (cached = { googleAuth: f.googleAuth === true }) : null))
+    .then((f) => (f ? (cached = { googleAuth: f.googleAuth === true, aiDesigns: f.aiDesigns === true }) : null))
     .catch(() => null)
     .finally(() => {
       pending = null;
@@ -33,6 +35,19 @@ export function useGoogleAuth(): boolean {
   useEffect(() => {
     let live = true;
     void loadFeatures().then((f) => live && f && setOn(f.googleAuth));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return on;
+}
+
+/** Whether to offer AI Design Packs. False until the API says yes (never sell what can't be delivered). */
+export function useAiDesigns(): boolean {
+  const [on, setOn] = useState(cached ? cached.aiDesigns : false);
+  useEffect(() => {
+    let live = true;
+    void loadFeatures().then((f) => live && f && setOn(f.aiDesigns));
     return () => {
       live = false;
     };

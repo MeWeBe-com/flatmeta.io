@@ -55,6 +55,10 @@ const completed = (orderId: string, value: string) => ({
 });
 
 async function creditsOrder() {
+  // A Design Pack is only on sale while a paid AI model is configured (QA Wave C): a dummy key, never called here.
+  const { config } = await import('../src/config.js');
+  config.ANTHROPIC_API_KEY ||= 'sk-ant-test-dummy-never-called';
+  config.AI_TEXT_PROVIDER = 'anthropic'; // the test setup forces 'heuristic'
   const u = await login();
   const res = json(await app.inject({ method: 'POST', url: '/v1/billing/credits', headers: u.headers }));
   return { u, orderId: res.orderId as string };

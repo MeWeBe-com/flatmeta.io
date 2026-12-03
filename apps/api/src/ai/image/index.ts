@@ -4,6 +4,7 @@ import { config } from '../../config.js';
 import { logger } from '../../lib/logger.js';
 import { storeImage, type StoredImage } from '../../lib/storage.js';
 import { proceduralPng } from './procedural.js';
+import type { AiGrant } from '../spend.js';
 
 export const SAFE_SUFFIX = 'Original illustration, no logos, no text, no lettering, no trademarks, no real people.';
 
@@ -16,6 +17,8 @@ export interface ImageRequest {
   ownerUserId?: string | null;
   folder?: string;
   provider?: typeof config.AI_IMAGE_PROVIDER;
+  /** Permission for a PAID image (ai/spend.ts). Without one, paid providers are skipped: procedural art (free). */
+  grant?: AiGrant | null;
 }
 
 export interface ImageResult extends StoredImage {
@@ -64,8 +67,10 @@ export async function generateImage(req: ImageRequest): Promise<ImageResult> {
   const procedural = () => store(proceduralPng({ seed: req.id, palette: req.palette, motif: req.motif }), 'procedural');
 
   try {
-    if (provider === 'openai' && config.OPENAI_API_KEY) return { ...(await store(await openaiImage(prompt), 'ai')), provider };
-    if (provider === 'gemini' && config.GEMINI_API_KEY) return { ...(await store(await geminiImage(prompt), 'ai')), provider };
+    // Owner cost-control rule: a paid image only on a design grant that covers images, and never with the kill switch on.
+    const paid = !!req.grant?.images && config.AI_PAID_ENABLED;
+    if (paid && provider === 'openai' && config.OPENAI_API_KEY) return { ...(await store(await openaiImage(prompt), 'ai')), provider };
+    if (paid && provider === 'gemini' && config.GEMINI_API_KEY) return { ...(await store(await geminiImage(prompt), 'ai')), provider };
     if (provider === 'external') {
       await queueExternal(req.id, prompt);
       return { ...(await procedural()), provider, pending: true };

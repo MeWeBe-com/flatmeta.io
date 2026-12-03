@@ -1,4 +1,5 @@
 'use client';
+import { useAiDesigns } from '@/lib/features';
 
 import { ComingSoon } from '@/components/coming-soon';
 import { PAID_CHECKOUT } from '@/lib/config';
@@ -16,6 +17,7 @@ interface Order { id: string; kind: string; status: string; amountCents: number;
 interface Sub { id: string; plan: string; interval: string; status: string; currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean }
 
 export default function BillingPage() {
+  const aiDesigns = useAiDesigns(); // QA Wave C: Design Packs only while AI can deliver them
   const { me } = useSession();
   const { toast } = useGame();
   const [data, setData] = useState<{ orders: Order[]; subscriptions: Sub[] } | null>(null);
@@ -50,10 +52,10 @@ export default function BillingPage() {
           <div className="text-sm muted">AI designs</div>
           <div className="text-2xl font-bold">{me.credits?.unlimited ? 'Unlimited' : `${me.credits?.remaining ?? 0} left`}</div>
           <p className="text-sm muted">{me.credits ? `${me.credits.monthly} included each month · ${me.credits.bonus} bonus` : ''}</p>
-          {PAID_CHECKOUT ? (
+          {PAID_CHECKOUT && aiDesigns ? (
             <button className="btn-gold" disabled={!!busy} onClick={() => void go('credits', () => post('/billing/credits'))}>{busy === 'credits' ? <Spinner /> : <Sparkles size={16} />} Design Pack · +25 for $5</button>
           ) : (
-            <ComingSoon compact text="Extra Design Packs are coming soon." />
+            <ComingSoon compact text={PAID_CHECKOUT ? 'AI Design Packs are paused right now. Your monthly designs still work.' : 'Extra Design Packs are coming soon.'} />
           )}
         </div>
       </div>

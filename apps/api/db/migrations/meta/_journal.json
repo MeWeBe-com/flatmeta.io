@@ -120,6 +120,13 @@
       "when": 1796198000000,
       "tag": "0016_signup_source",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796297169255,
+      "tag": "0017_ai_credits_paid",
+      "breakpoints": true
     }
   ]
 }

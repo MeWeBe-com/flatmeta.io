@@ -64,7 +64,7 @@ export async function aiEntries(code: string, count: number, names?: string[]): 
       ? `Country: ${countryName(code)} (${code}). Create entries for: ${names.join(', ')}.`
       : `Country: ${countryName(code)} (${code}). Create ${count} entries: a varied mix of ~60% well-known companies and ~40% organisations (museums, universities, sports clubs, landmarks, NGOs), spread across at least 3 cities.`,
   });
-  if (!out) throw new Error('No AI text provider is configured; use the curated source or set ANTHROPIC_API_KEY / OPENAI_API_KEY / GEMINI_API_KEY.');
+  if (!out) throw new Error('Paid AI is off for admin and automated work (owner cost-control rule, ai/spend.ts): use the curated source.');
   return out.entries;
 }
 

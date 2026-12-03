@@ -7,7 +7,8 @@ import type { App } from '../app.js';
 import { config, paidCheckout, paymentsMock } from '../config.js';
 import { db, schema } from '../db/client.js';
 import { requireUser } from '../lib/auth.js';
-import { badRequest, forbidden, notFound } from '../lib/errors.js';
+import { HttpError, badRequest, forbidden, notFound } from '../lib/errors.js';
+import { aiDesignsForSale } from '../ai/spend.js';
 import { DEFAULT_TIERS, PLANS, SUBSCRIPTION_PRICES, UPGRADES, claimPriceCents } from '../lib/pricing.js';
 import { capturePaypalReturn, createCheckout, createSubscriptionCheckout, fulfilOrder, handleStripeEvent, mockSubscribe, paypalApprovalForOrder, portalUrl, requirePaidCheckout, stripe, stripeSessionForOrder } from '../services/billing.js';
 import { paypalEnabled } from '../services/paypal.js';
@@ -17,11 +18,18 @@ import { loadPlot } from './plots.js';
 
 const PLAN_FEATURES = {
   // M11: the plan is called Free and costs $0; its features don't say "Free" a third time.
-  free: ['Your first plot of land', 'Mini-page with links', `${PLANS.free.aiCredits} AI designs / month`, 'Quests, badges & leaderboards'],
+  // 3 Dec 2026 owner rule: free designs never use the paid AI API, they are designer templates (ai/spend.ts).
+  free: ['Your first plot of land', 'Mini-page with links', `${PLANS.free.aiCredits} template designs / month`, 'Quests, badges & leaderboards'],
   plus: [`${PLANS.plus.aiCredits} AI designs / month`, 'Custom slug & animated frames', 'Visit analytics', `Up to ${PLANS.plus.maxPlots} plots`, '10% off land', 'Plus badge'],
   business: ['Hours, offers, contact & booking', '"Open now" marker on the map', '1 Spotlight every month', `${PLANS.business.aiCredits} AI designs / month`, 'Plots up to 20×20, 3 seats', 'LocalBusiness rich results'],
   brand: ['Everything in Business', `Portfolio of up to ${PLANS.brand.maxPlots} plots`, 'Claim your showcase Landmark', 'API & MCP access', '10 seats, priority support'],
 };
+
+/**
+ * "N AI designs / month" only while the site can deliver them (a paid AI model, kill switch off); otherwise the
+ * same monthly designs are templates and the bullet says so. QA Wave C: never sell a design it can't deliver.
+ */
+const aiBullets = (features: string[]) => (aiDesignsForSale() ? features : features.map((f) => f.replace(/ AI designs \/ month$/, ' template designs / month')));
 
 /** Claiming a showcase Landmark is free for everyone while claimPriceCents() is 0, so Brand must not list it as a paid feature. */
 function brandFeatures(): string[] {
@@ -52,13 +60,17 @@ export default async function billingRoutes(app: App) {
       currency: config.CURRENCY,
       mock: paymentsMock(),
       plans: [
-        { key: 'free', name: 'Free', month: 0, year: 0, features: PLAN_FEATURES.free, for: 'Everyone' },
-        { key: 'plus', name: 'Plus', ...SUBSCRIPTION_PRICES.plus, features: PLAN_FEATURES.plus, for: 'Explorers & creators' },
-        { key: 'business', name: 'Business', ...SUBSCRIPTION_PRICES.business, features: PLAN_FEATURES.business, for: 'Local businesses', org: true },
+        { key: 'free', name: 'Free', month: 0, year: 0, features: aiBullets(PLAN_FEATURES.free), for: 'Everyone' },
+        { key: 'plus', name: 'Plus', ...SUBSCRIPTION_PRICES.plus, features: aiBullets(PLAN_FEATURES.plus), for: 'Explorers & creators' },
+        { key: 'business', name: 'Business', ...SUBSCRIPTION_PRICES.business, features: aiBullets(PLAN_FEATURES.business), for: 'Local businesses', org: true },
         { key: 'brand', name: 'Brand', ...SUBSCRIPTION_PRICES.brand, features: brandFeatures(), for: 'Brands & organisations', org: true },
       ],
       tiers: DEFAULT_TIERS.map((t) => ({ ...t, priceCents: prices[t.tier] })),
-      upgrades: Object.entries(UPGRADES).map(([key, u]) => ({ key, label: u.label, priceCents: u.priceCents })),
+      // The AI Design Pack is only offered while AI designs can be delivered (QA Wave C).
+      upgrades: Object.entries(UPGRADES)
+        .filter(([key]) => key !== 'credits' || aiDesignsForSale())
+        .map(([key, u]) => ({ key, label: u.label, priceCents: u.priceCents })),
+      aiDesigns: aiDesignsForSale(),
       landmarkPriceCents: claimPriceCents(),
       launchOffer: config.LAUNCH_OFFER || null,
       founding: await foundingSeats(),
@@ -72,6 +84,8 @@ export default async function billingRoutes(app: App) {
     // 30 Nov 2026: the sign-in box shows "Continue with Google" from this, at runtime: true exactly when the API has
     // registered /v1/auth/google (both keys set), so a key change needs no web rebuild.
     googleAuth: !!(config.GOOGLE_CLIENT_ID && config.GOOGLE_CLIENT_SECRET),
+    // QA Wave C / owner rule: AI Design Packs are sold only while a paid AI model can deliver them.
+    aiDesigns: aiDesignsForSale(),
   }));
 
   app.post(
@@ -133,6 +147,9 @@ export default async function billingRoutes(app: App) {
 
   app.post('/v1/billing/credits', { schema: { tags: ['billing'], summary: 'Buy an AI Design Pack (+25 designs)' } }, async (req) => {
     const user = requireUser(req);
+    requirePaidCheckout(); // payments off: "coming soon", as for every paid item
+    // Fail closed (QA Wave C): no paid AI model, or the kill switch is on, means no sale; nothing is charged.
+    if (!aiDesignsForSale()) throw new HttpError(409, 'ai_unavailable', 'AI Design Packs are not on sale right now: AI designs are paused. Nothing was charged.');
     const checkout = await createCheckout({
       user,
       orgId: null,

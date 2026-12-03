@@ -153,6 +153,19 @@ const schema = z.object({
   GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
   GEMINI_IMAGE_MODEL: z.string().default('imagen-4.0-generate-001'),
   AI_IMAGE_PROVIDER: z.enum(['procedural', 'openai', 'gemini', 'external']).default('procedural'),
+  // 3 Dec 2026 owner cost-control rule (ai/spend.ts): paid AI runs only for an AI Design the customer paid for, when
+  // that payment covers its estimated cost. Never for free, anonymous, background or admin work.
+  // Kill switch: AI_PAID_ENABLED=false stops every paid AI call at once (templates and procedural art take over).
+  AI_PAID_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+  // Estimated cost of one design run, in US cents: the copy (one text call) and each paid cover image (3 per run).
+  AI_DESIGN_TEXT_COST_CENTS: z.coerce.number().min(0).max(1000).default(10),
+  AI_IMAGE_COST_CENTS: z.coerce.number().min(0).max(1000).default(8),
+  // Daily spending caps (estimated cents): per account, and for the whole site. 0 = no paid AI.
+  AI_DAILY_CAP_CENTS_PER_ACCOUNT: z.coerce.number().int().min(0).max(100000).default(100),
+  AI_DAILY_CAP_CENTS_TOTAL: z.coerce.number().int().min(0).max(1000000).default(2000),
   EXTERNAL_IMAGE_DIR: z.string().default('./storage/external'),
   AI_MODERATION_PROVIDER: z.enum(['openai', 'anthropic', 'heuristic', '']).optional(),
   MODERATION_BLOCKLIST: z.string().default(''),

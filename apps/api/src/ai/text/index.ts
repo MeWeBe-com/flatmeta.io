@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import { config, textProvider } from '../../config.js';
 import { logger } from '../../lib/logger.js';
+import { paidAiConfigured, type AiGrant } from '../spend.js';
 
 export interface GenerateOptions<T extends z.ZodType> {
   schema: T;
@@ -14,6 +15,11 @@ export interface GenerateOptions<T extends z.ZodType> {
   /** Use the cheaper/faster model where configured (moderation, intent parsing). */
   fast?: boolean;
   maxTokens?: number;
+  /**
+   * Permission to spend (ai/spend.ts grantForDesign): without it no paid model is called and the result is null, so
+   * the caller uses its free fallback. Only a design the customer paid for carries one (owner rule, 3 Dec 2026).
+   */
+  grant?: AiGrant | null;
 }
 
 let anthropicClient: import('@anthropic-ai/sdk').default | null = null;
@@ -68,6 +74,8 @@ async function viaGemini<T extends z.ZodType>(o: GenerateOptions<T>): Promise<z.
 export const aiAvailable = () => textProvider() !== 'heuristic';
 
 export async function generateJson<T extends z.ZodType>(o: GenerateOptions<T>): Promise<z.infer<T> | null> {
+  // Owner cost-control rule: no grant (free, anonymous, admin or background work), or the kill switch: no paid call.
+  if (!o.grant || o.grant.purpose !== 'design' || !paidAiConfigured()) return null;
   const provider = textProvider();
   try {
     if (provider === 'anthropic' && config.ANTHROPIC_API_KEY) return await viaAnthropic(o);

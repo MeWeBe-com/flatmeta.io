@@ -6,6 +6,8 @@ import { requireUser } from '../lib/auth.js';
 import { badRequest, notFound, paymentRequired } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
 import { consumeAiCredit } from '../lib/users.js';
+import { aiDesignsForSale, grantForDesign } from '../ai/spend.js';
+import { dailyCap } from '../lib/caps.js';
 import { plotIdeas, runDesign } from '../ai/designer.js';
 import { suggestPlots } from '../ai/suggest.js';
 import { textProvider } from '../config.js';
@@ -31,11 +33,17 @@ export default async function aiRoutes(app: App) {
       const plot = await loadPlot(req.body.plotId);
       if (!plot) throw notFound('Plot');
       await assertCanEditPlot(user, plot);
-      if (!(await consumeAiCredit(user))) throw paymentRequired('You are out of AI designs this month. Get a Design Pack or upgrade to Plus.', 'credits');
-      const [job] = await db.insert(schema.aiJobs).values({ userId: user.id, kind: 'design', status: 'running', input: { ...req.body }, provider: textProvider() }).returning();
+      // At most 30 design runs a day per account, free or paid, on top of the monthly allowance.
+      await dailyCap(user.id, 'ai-design', 30, 'design runs');
+      const credit = await consumeAiCredit(user);
+      if (!credit.ok) throw paymentRequired(aiDesignsForSale() ? 'You are out of designs this month. Get a Design Pack or upgrade to Plus.' : 'You are out of designs this month. More arrive at the start of next month.', 'credits');
+      // Owner cost-control rule (ai/spend.ts): the paid AI API only for a credit the customer paid for, within the
+      // daily caps and with the kill switch off. Every other design uses the free templates and procedural art.
+      const grant = await grantForDesign(user.id, credit.source, credit.plan);
+      const [job] = await db.insert(schema.aiJobs).values({ userId: user.id, kind: 'design', status: 'running', input: { ...req.body }, provider: grant ? textProvider() : 'heuristic' }).returning();
       const jobId = job!.id;
       // Runs in-process; the client polls GET /v1/ai/jobs/:id.
-      void runDesign(plot, req.body, user.id, jobId)
+      void runDesign(plot, req.body, user.id, jobId, grant)
         .then(async (output) => {
           await db.update(schema.aiJobs).set({ status: 'done', output, provider: output.provider, finishedAt: new Date() }).where(eq(schema.aiJobs.id, jobId));
           const game = await recordAction(user.id, 'design', { ref: jobId, noXp: true });

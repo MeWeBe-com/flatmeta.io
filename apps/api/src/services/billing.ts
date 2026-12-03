@@ -285,7 +285,7 @@ async function fulfilUpgrade(order: Order) {
     const kind = item.meta?.upgrade as UpgradeKind | undefined;
     const plotId = (item.meta?.plotId as string | undefined) ?? order.plotId;
     if (kind === 'credits') {
-      if (order.userId) await db.update(schema.users).set({ aiCreditsBonus: sql`${schema.users.aiCreditsBonus} + ${UPGRADES.credits.credits}` }).where(eq(schema.users.id, order.userId));
+      if (order.userId) await db.update(schema.users).set({ aiCreditsPaid: sql`${schema.users.aiCreditsPaid} + ${UPGRADES.credits.credits}` }).where(eq(schema.users.id, order.userId));
       continue;
     }
     if (!kind || !plotId) continue;
