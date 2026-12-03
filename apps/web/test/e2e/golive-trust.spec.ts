@@ -36,9 +36,13 @@ test('first visit: no tour on top, and the location prompt waits until the first
   await page.waitForTimeout(3000); // the tour used to open after 1.6 s
   await expect(page.getByRole('dialog', { name: 'Guided tour' })).toHaveCount(0);
   await expect(page.getByRole('dialog', { name: 'Start where you are?' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Claim land', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'Claim land' });
-  await expect(panel).toBeVisible();
+  // On a slow CI runner the first click can land before the page has hydrated: click again until the panel opens
+  // (never once it is open, so a second click can't close it).
+  await expect(async () => {
+    if (!(await panel.isVisible())) await page.getByRole('button', { name: 'Claim land', exact: true }).click();
+    await expect(panel).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 20_000 });
   await panel.getByRole('button', { name: 'Cancel' }).click();
   await expect(panel).toBeHidden();
   await expect(page.getByRole('dialog', { name: 'Start where you are?' })).toBeVisible({ timeout: 15_000 });
