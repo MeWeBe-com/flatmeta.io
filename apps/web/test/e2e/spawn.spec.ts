@@ -98,9 +98,14 @@ test('signed-in player: starts at their last saved position on any device', asyn
   expect((await first.ctx.request.post('/api/v1/auth/verify-code', { data: { email, code: devCode } })).ok()).toBeTruthy();
   await first.page.goto('/');
   await first.page.keyboard.press('Shift'); // QA4: the map starts on the first interaction (or when idle)
+  // The in-app prompt can appear after the avatar does (slow CI): accept it whenever it shows up while we wait.
   const ask = first.page.getByRole('dialog', { name: 'Start where you are?' });
-  if (await ask.isVisible().catch(() => false)) await ask.getByRole('button', { name: 'Use my location' }).click();
-  await expect.poll(async () => near(await myPos(first.page), { lat: BARCELONA.latitude, lng: BARCELONA.longitude }, 0.001), { timeout: 15_000 }).toBe(true);
+  await expect
+    .poll(async () => {
+      if (await ask.isVisible().catch(() => false)) await ask.getByRole('button', { name: 'Use my location' }).click().catch(() => undefined);
+      return near(await myPos(first.page), { lat: BARCELONA.latitude, lng: BARCELONA.longitude }, 0.001);
+    }, { timeout: 20_000 })
+    .toBe(true);
   const { cookies } = await first.ctx.storageState();
   await first.ctx.close(); // closing the socket saves the last position
 

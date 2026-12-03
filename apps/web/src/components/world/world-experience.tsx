@@ -515,13 +515,13 @@ export function WorldExperience({ stats }: { stats: { plots: number; showcase: n
 
       {/* Right rail: quests + live */}
       {!openPlot && !claimMode && (
-        <div className="absolute z-20 right-3 top-[72px] w-80 space-y-3 hidden md:block max-h-[calc(100dvh-200px)] overflow-y-auto overscroll-contain rounded-2xl">
+        <div className="absolute z-20 right-3 top-[72px] w-80 space-y-3 hidden md:block max-h-[calc(100dvh-200px)] overflow-y-auto overscroll-contain rounded-2xl fm-hide-short">
           <QuestTracker />
           <LiveTicker onSelect={onActivity} onClaim={startClaim} />
         </div>
       )}
       {mobilePanel && !openPlot && !claimMode && (
-        <div className="md:hidden absolute z-20 inset-x-3 top-[72px] bottom-40 space-y-3 overflow-y-auto animate-rise">
+        <div className="md:hidden absolute z-20 inset-x-3 top-[72px] bottom-40 space-y-3 overflow-y-auto animate-rise fm-show-short-block fm-short-panel" data-testid="quests-panel">
           <QuestTracker />
           <LiveTicker onSelect={(a) => { setMobilePanel(false); onActivity(a); }} onClaim={() => { setMobilePanel(false); startClaim(); }} />
         </div>
@@ -529,7 +529,7 @@ export function WorldExperience({ stats }: { stats: { plots: number; showcase: n
 
       {/* Start where you are? (asked once, in the app, before the browser's own prompt) */}
       {geoPromptShown && (
-        <div className="absolute z-30 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 top-[64px] sm:top-[156px] sm:w-[22rem] glass rounded-2xl p-3 animate-pop" role="dialog" aria-label="Start where you are?">
+        <div className="absolute z-30 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 top-[64px] sm:top-[156px] sm:w-[22rem] glass rounded-2xl p-3 animate-pop fm-short-top" role="dialog" aria-label="Start where you are?">
           <div className="flex items-start gap-3">
             <span className="size-9 shrink-0 rounded-xl grid place-items-center bg-[rgb(45_226_196/.12)] text-[var(--color-teal)]"><MapPin size={18} /></span>
             <div className="min-w-0 flex-1">
@@ -545,11 +545,11 @@ export function WorldExperience({ stats }: { stats: { plots: number; showcase: n
       )}
       {/* Status chips under the search bar, stacked so they never overlap. */}
       {!geoPromptShown && !claimMode && (showPhoneCard || spawn?.approximate || nearestNote) && (
-        <div className="absolute z-20 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 top-[64px] sm:top-[156px] flex flex-col items-start sm:items-center gap-2 pointer-events-none">
+        <div className="absolute z-20 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 top-[64px] sm:top-[156px] flex flex-col items-start sm:items-center gap-2 pointer-events-none fm-short-top">
           {/* C2: phones had no headline, no offer and no visible Sign in once the map drew (the desktop welcome card
               is hidden below 640 px). A small card says it, above the chips, until the visitor tries a claim or closes it. */}
           {showPhoneCard && (
-            <div className="sm:hidden pointer-events-auto w-full glass rounded-2xl p-3 animate-rise" data-testid="phone-offer">
+            <div className="sm:hidden pointer-events-auto w-full sm:w-[22rem] glass rounded-2xl p-3 animate-rise fm-show-short-block" data-testid="phone-offer">
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <p className="font-display font-bold leading-tight">{t('app.tagline')}</p>
@@ -621,7 +621,7 @@ export function WorldExperience({ stats }: { stats: { plots: number; showcase: n
             {!openPlot && !claimMode && (
               <button
                 data-tour="quests"
-                className={clsx('md:hidden glass rounded-full size-11 grid place-items-center', mobilePanel && 'text-[var(--color-teal)]')}
+                className={clsx('md:hidden glass rounded-full size-11 grid place-items-center fm-show-short-grid', mobilePanel && 'text-[var(--color-teal)]')}
                 onClick={() => setMobilePanel((p) => !p)}
                 aria-label="Quests and live activity"
                 aria-expanded={mobilePanel}
@@ -717,7 +717,7 @@ export function WorldExperience({ stats }: { stats: { plots: number; showcase: n
       {/* Left column (desktop): the welcome card for guests, then the nearest places to see (G3). */}
       {/* Capped in height so it never covers the map controls in the bottom-left corner. */}
       {!claimMode && !openPlot && (
-        <div className="absolute z-20 left-3 top-[72px] w-80 hidden sm:flex flex-col gap-2 max-h-[calc(100dvh-380px)] overflow-y-auto overscroll-contain rounded-2xl [&>*]:shrink-0">
+        <div className="absolute z-20 left-3 top-[72px] w-80 hidden sm:flex flex-col gap-2 max-h-[calc(100dvh-380px)] overflow-y-auto overscroll-contain rounded-2xl [&>*]:shrink-0 fm-hide-short">
       {!me.user && (
         <div className="glass rounded-2xl p-4 animate-rise">
           <div className="flex items-start gap-2">

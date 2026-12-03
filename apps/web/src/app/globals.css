@@ -270,3 +270,15 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
   .chip-strip[data-end='true'] { --fade-r: 0px; }
   .chip-strip > * { flex-shrink: 0; scroll-snap-align: start; }
 }
+
+/* QA Wave C (3 Dec 2026): phones in landscape (e.g. 844×390) are wide enough for the desktop HUD but far too short
+   for it: the right rail, the welcome column and the location prompt piled onto the bottom bar. On short screens the
+   phone HUD is used instead: rail and welcome column hidden, the Quests toggle + panel and the phone offer card shown,
+   the panel as a right-hand column, and the prompt and chips right under the search bar. */
+@media (max-height: 500px) {
+  .fm-hide-short { display: none !important; }
+  .fm-show-short-grid { display: grid !important; }
+  .fm-show-short-block { display: block !important; }
+  .fm-short-top { top: 64px !important; }
+  .fm-short-panel { top: 64px !important; bottom: 72px !important; left: auto !important; width: min(22rem, calc(100vw - 24px)); }
+}
