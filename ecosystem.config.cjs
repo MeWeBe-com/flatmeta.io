@@ -53,6 +53,13 @@ module.exports = {
       instances: 1,
       kill_timeout: 15000,
       max_memory_restart: '500M',
+      // 3 Dec 2026 (QA: 201 restarts, ~292 MB idle on staging): cap the heap below the 500M restart line so V8
+      // collects garbage instead of PM2 killing the process; a crash right after start backs off (1 s, 2 s, 4 s…
+      // up to 15 s) instead of looping, and a start only counts once the worker has stayed up 30 s.
+      node_args: '--max-old-space-size=320',
+      min_uptime: '30s',
+      max_restarts: 50,
+      exp_backoff_restart_delay: 1000,
       env: base,
     },
   ],

@@ -10,9 +10,26 @@ import { JOBS } from './jobs/maintenance.js';
 import { createEmailWorker } from './email/queue.js';
 import { logger } from './lib/logger.js';
 import { bullConnection, closeRedis } from './lib/redis.js';
+import { reportError } from './lib/error-report.js';
+
+// 3 Dec 2026 (QA: 201 restarts): an 'error' event with no listener, or a stray rejected promise, ended the process
+// and PM2 restarted it. Both are logged (and reported) now; only a real uncaught exception still exits.
+process.on('unhandledRejection', (reason) => {
+  const err = reason instanceof Error ? reason : new Error(String(reason));
+  logger.error({ err }, 'worker: unhandled rejection');
+  void reportError({ source: 'worker', where: 'process', name: 'UnhandledRejection', message: err.message }).catch(() => undefined);
+});
+process.on('uncaughtException', (err) => {
+  logger.fatal({ err }, 'worker: uncaught exception, exiting');
+  void reportError({ source: 'worker', where: 'process', name: err.name, message: err.message })
+    .catch(() => undefined)
+    .finally(() => setTimeout(() => process.exit(1), 500));
+});
+const logError = (what: string) => (err: Error) => logger.error({ err: err.message }, `worker: ${what} error`);
 
 const prefix = `${config.REDIS_PREFIX}:bull`;
 const queue = new Queue('maintenance', { connection: bullConnection(), prefix });
+queue.on('error', logError('maintenance queue'));
 
 for (const [name, job] of Object.entries(JOBS)) {
   await queue.upsertJobScheduler(name, job.every ? { every: job.every } : { pattern: job.pattern! }, {
@@ -34,9 +51,11 @@ const worker = new Worker(
   { connection: bullConnection(), prefix, concurrency: 2 },
 );
 worker.on('failed', (job, err) => logger.error({ job: job?.name, err }, 'job failed'));
+worker.on('error', logError('maintenance worker')); // e.g. Redis dropped: BullMQ reconnects by itself
 
 // Outgoing email: retries with backoff and the provider's rate limit (see src/email/queue.ts).
 const emailWorker = createEmailWorker();
+emailWorker.on('error', logError('email worker'));
 
 logger.info(`Worker started (${Object.keys(JOBS).length} scheduled jobs, env ${config.APP_ENV})`);
 
@@ -50,6 +69,8 @@ const health = createServer((req, res) => {
     res.writeHead(404).end();
   }
 });
+// A busy port (another process on WORKER_HEALTH_PORT) used to crash the worker on every start: the jobs keep running.
+health.on('error', (err: NodeJS.ErrnoException) => logger.error({ code: err.code, port: config.WORKER_HEALTH_PORT }, 'worker: health endpoint not started'));
 health.listen(config.WORKER_HEALTH_PORT, config.HOST);
 process.send?.('ready');
 
