@@ -1,3 +1,4 @@
+import { DEFAULT_TIERS, type Tier } from '../lib/pricing.js';
 import { audit } from '../lib/audit.js';
 import { visibleLogo } from '../companies/logos.js';
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
@@ -32,6 +33,15 @@ import { MAX_CUSTOM_HTML, screenCustomHtml } from '../lib/html.js';
 import { afterClaim, assertCanActForOrg, createPlot, ensureCover, neighbours, ownedCells, quoteFor, type QuoteResult } from '../services/plots.js';
 import { createCheckout } from '../services/billing.js';
 import { assertCanEditPlot, canEditPlot, ownersFor, plotView } from './views.js';
+
+/**
+ * The land line on the Stripe page and receipt, in the site's own words: "4 squares of City land · My plot".
+ * (3 Dec 2026 QA: it said "1 cell of S-tier land", an internal tier code the site never shows.)
+ */
+export function landItemDescription(cells: number, tier: Tier, title: string): string {
+  const label = DEFAULT_TIERS.find((t) => t.tier === tier)?.label ?? tier;
+  return `${cells} square${cells === 1 ? '' : 's'} of ${label} land · ${title}`;
+}
 
 export const RectSchema = z.object({
   minGx: z.number().int(),
@@ -546,7 +556,7 @@ export default async function plotRoutes(app: App) {
         orgId: orgId ?? null,
         kind: 'land',
         plotId: plot.id,
-        items: [{ type: 'land', description: `${q.cells} cell${q.cells > 1 ? 's' : ''} of ${q.tier}-tier land · ${title}`, amountCents: q.totalCents, meta: { rect: q.rect, tier: q.tier } }],
+        items: [{ type: 'land', description: landItemDescription(q.cells, q.tier, title), amountCents: q.totalCents, meta: { rect: q.rect, tier: q.tier } }],
         successPath: `/dashboard/plots/${plot.id}?welcome=1`,
         cancelPath: `/?claim=cancelled`,
       });

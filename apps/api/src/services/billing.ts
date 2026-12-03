@@ -109,7 +109,7 @@ export async function stripeSessionForOrder(order: Order, user: User): Promise<s
     line_items: input.items.map((i) => ({
       quantity: i.quantity ?? 1,
       // Stripe shows only the account name (MeWeBe Limited): the product name carries the brand so the payment page and
-      // the receipt say this is a FlatMeta purchase ("FlatMeta: 9 cells of O-tier land · My plot").
+      // the receipt say this is a FlatMeta purchase ("FlatMeta: 9 squares of Ocean land · My plot").
       price_data: {
         currency: config.CURRENCY,
         unit_amount: i.amountCents,

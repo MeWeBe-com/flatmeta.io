@@ -108,6 +108,8 @@ describe('claiming land', () => {
     const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, res.orderId));
     expect(order!.status).toBe('paid');
     expect(order!.amountCents).toBe(9 * 100); // ocean tier
+    // 3 Dec 2026 QA: the Stripe line uses the site's words, not the internal tier code ("O-tier").
+    expect(order!.items[0]!.description).toBe('9 squares of Ocean land · Paid plot');
   });
 });
 
