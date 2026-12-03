@@ -3,12 +3,12 @@
 import Link from 'next/link';
 import { ComingSoon } from '@/components/coming-soon';
 import { FREE_LAND_CELLS, PAID_CHECKOUT } from '@/lib/config';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check } from 'lucide-react';
 import { ApiError, post } from '@/lib/api';
 import { usd, TIER_COLOR } from '@/lib/format';
-import { useGame, useSession } from '@/components/providers';
+import { useAfterSignIn, useGame, useSession } from '@/components/providers';
 import { Spinner, clsx } from '@/components/ui';
 
 export interface Plans {
@@ -26,20 +26,15 @@ export interface Plans {
 export function PricingClient({ data }: { data: Plans }) {
   const [yearly, setYearly] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
-  const { me, openSignIn } = useSession();
+  const { me, loading, openSignIn } = useSession();
   const { toast } = useGame();
   const router = useRouter();
+  // 3 Dec 2026 QA: a click before the session had loaded told a signed-in person to sign in, and after signing in
+  // nothing happened. Now the click waits for the session, and a new sign-in carries on to checkout.
+  const [pending, setPending] = useState<{ plan: string; org?: boolean; until: 'loaded' | 'signed-in' } | null>(null);
+  const [afterSignIn, signedInGo] = useAfterSignIn();
+  const nameOf = (plan: string) => data.plans.find((p) => p.key === plan)?.name ?? plan;
 
-  const subscribe = async (plan: string, org?: boolean) => {
-    if (!me.user) return openSignIn(`Sign in to start ${plan}.`);
-    if (org) {
-      const target = me.orgs?.find((o) => o.role === 'owner' || o.role === 'admin');
-      // Keep the billing period the visitor chose (Yearly is the default) through organisation set-up.
-      if (!target) return router.push(`/dashboard/orgs?create=1&plan=${plan}&interval=${yearly ? 'year' : 'month'}`);
-      return go(plan, target.id);
-    }
-    return go(plan);
-  };
   const go = async (plan: string, orgId?: string) => {
     setBusy(plan);
     try {
@@ -51,6 +46,37 @@ export function PricingClient({ data }: { data: Plans }) {
       setBusy(null);
     }
   };
+
+  const subscribe = async (plan: string, org?: boolean) => {
+    if (loading) {
+      setBusy(plan);
+      return setPending({ plan, org, until: 'loaded' });
+    }
+    if (!me.user) {
+      setPending({ plan, org, until: 'signed-in' });
+      return openSignIn(`Sign in to start ${nameOf(plan)}.`, afterSignIn);
+    }
+    if (org) {
+      const target = me.orgs?.find((o) => o.role === 'owner' || o.role === 'admin');
+      // Keep the billing period the visitor chose (Yearly is the default) through organisation set-up.
+      if (!target) return router.push(`/dashboard/orgs?create=1&plan=${plan}&interval=${yearly ? 'year' : 'month'}`);
+      return go(plan, target.id);
+    }
+    return go(plan);
+  };
+  // The session finished loading, or the person just signed in: carry on with the plan they chose.
+  useEffect(() => {
+    if (!pending || loading) return;
+    // Waiting for a sign-in from this click's sign-in box only: a later sign-in elsewhere never starts a checkout.
+    if (pending.until === 'signed-in' && !signedInGo) return;
+    const p = pending;
+    setBusy(null);
+    setPending(null);
+    void subscribe(p.plan, p.org);
+    // subscribe reads the latest session; it is not a dependency on purpose (it changes every render).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, signedInGo, me.user, pending]);
+
 
   return (
     <div className="space-y-16">
