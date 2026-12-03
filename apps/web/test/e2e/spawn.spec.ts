@@ -29,6 +29,19 @@ async function myPos(page: Page) {
   await expect(me).toHaveAttribute('data-lat', /./, { timeout: 30_000 });
   return { lat: Number(await me.getAttribute('data-lat')), lng: Number(await me.getAttribute('data-lng')) };
 }
+/** Starts the map (it waits for the first interaction, QA4) and waits until my avatar is on it. Slow CI: the first
+ * key press can land before the page hydrated, so it is repeated until the avatar shows. */
+async function startMap(page: Page) {
+  await expect
+    .poll(
+      async () => {
+        await page.keyboard.press('Shift').catch(() => undefined);
+        return page.locator('.fm-avatar-me[data-lat]').count();
+      },
+      { timeout: 45_000, intervals: [500, 1000, 2000] },
+    )
+    .toBeGreaterThan(0);
+}
 const near = (a: { lat: number; lng: number }, b: { lat: number; lng: number }, deg = 0.01) => Math.abs(a.lat - b.lat) < deg && Math.abs(a.lng - b.lng) < deg;
 
 test('guest: starts at the approximate (Cloudflare) location, then glides to the precise one after "Use my location"', async ({ browser }, info) => {
@@ -91,13 +104,14 @@ test('no Cloudflare headers: country centre, else FlatMeta Home, never a random 
 });
 
 test('signed-in player: starts at their last saved position on any device', async ({ browser }, info) => {
+  test.setTimeout(120_000); // two devices, each waiting for the map on a slow runner
   const first = await open(browser, info, { headers: PARIS, geo: true });
   const email = `spawn-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}@test.dev`;
   const { devCode } = (await (await first.ctx.request.post('/api/v1/auth/request-code', { data: { email } })).json()) as { devCode?: string };
   test.skip(!devCode, 'needs on-screen sign-in codes');
   expect((await first.ctx.request.post('/api/v1/auth/verify-code', { data: { email, code: devCode } })).ok()).toBeTruthy();
   await first.page.goto('/');
-  await first.page.keyboard.press('Shift'); // QA4: the map starts on the first interaction (or when idle)
+  await startMap(first.page); // QA4: the map starts on the first interaction (or when idle)
   // The in-app prompt can appear after the avatar does (slow CI): accept it whenever it shows up while we wait.
   const ask = first.page.getByRole('dialog', { name: 'Start where you are?' });
   await expect
@@ -119,8 +133,8 @@ test('signed-in player: starts at their last saved position on any device', asyn
     }, { timeout: 15_000 })
     .toBe(true);
   await second.page.goto('/');
-  await second.page.keyboard.press('Shift');
-  await expect.poll(async () => myPos(second.page), { timeout: 15_000 }).toMatchObject({ lat: expect.closeTo(BARCELONA.latitude, 3), lng: expect.closeTo(BARCELONA.longitude, 3) });
+  await startMap(second.page);
+  await expect.poll(async () => myPos(second.page), { timeout: 20_000 }).toMatchObject({ lat: expect.closeTo(BARCELONA.latitude, 3), lng: expect.closeTo(BARCELONA.longitude, 3) });
   await expect(second.page.getByRole('button', { name: /Approximate location/ })).toHaveCount(0);
   expect(second.errors).toEqual([]);
   await second.ctx.close();
