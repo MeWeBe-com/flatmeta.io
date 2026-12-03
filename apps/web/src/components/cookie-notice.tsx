@@ -118,7 +118,7 @@ export function CookieNotice() {
     setMode('hidden');
   };
   return (
-    <div role="region" aria-label="Cookie choice" className="fixed z-[60] left-3 right-3 bottom-3 sm:right-auto sm:max-w-sm glass rounded-2xl p-3 text-xs space-y-2 animate-rise">
+    <div role="region" aria-label="Cookie choice" className="fixed z-[60] left-3 right-3 bottom-3 sm:right-auto sm:max-w-sm glass rounded-2xl p-3 text-xs space-y-2 animate-rise fm-short-cookie">
       <p>
         We use one essential cookie to keep you signed in. With your permission we also use Google Analytics cookies to
         count visits and see which pages help. No advertising cookies.{' '}

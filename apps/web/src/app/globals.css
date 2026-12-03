@@ -282,3 +282,11 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
   .fm-short-top { top: 64px !important; }
   .fm-short-panel { top: 64px !important; bottom: 72px !important; left: auto !important; width: min(22rem, calc(100vw - 24px)); }
 }
+/* Landscape phones, part 2 (live QA 3 Dec): the cookie choice is one compact row, and the server's MeWeBe badge
+   (injected by nginx, under the search bar on short screens) is hidden; the map credits carry the network link. */
+@media (max-height: 500px) {
+  .fm-short-cookie{display:flex!important;align-items:center;gap:.75rem;max-width:40rem!important;right:auto!important}
+  .fm-short-cookie > *{margin:0!important}
+  .fm-short-cookie > div{flex-shrink:0}
+  #mwb-network-badge{display:none!important}
+}
