@@ -187,8 +187,8 @@ function SignInDialog() {
           {error && <p className="text-sm text-[var(--color-coral)]">{error}</p>}
           <button className="btn-primary w-full btn-lg" disabled={busy || !email || !password}>{busy ? <Spinner /> : null} Sign in</button>
           <div className="flex justify-between text-sm">
-            <Link className="underline" href="/login/reset-password" onClick={closeSignIn}>Forgot password?</Link>
-            <button type="button" className="underline" onClick={() => { setError(null); setStep('email'); }}>Use an email code instead</button>
+            <Link className="underline min-h-11 inline-flex items-center" href="/login/reset-password" onClick={closeSignIn}>Forgot password?</Link>
+            <button type="button" className="underline min-h-11 inline-flex items-center" onClick={() => { setError(null); setStep('email'); }}>Use an email code instead</button>
           </div>
         </form>
       ) : step === 'email' ? (
@@ -219,7 +219,7 @@ function SignInDialog() {
             {busy ? <Spinner /> : <Mail size={18} />} {t('auth.sendCode')}
           </button>
           <p className="text-xs text-center">
-            <button type="button" className="underline muted" onClick={() => { setError(null); setStep('password'); }}>Sign in with a password</button>
+            <button type="button" className="underline muted min-h-11 px-3 inline-flex items-center" onClick={() => { setError(null); setStep('password'); }}>Sign in with a password</button>
           </p>
           <p className="text-xs muted text-center">By continuing you agree to our <Link className="underline" href="/legal/terms">Terms</Link> and <Link className="underline" href="/legal/privacy">Privacy policy</Link>.</p>
         </form>
