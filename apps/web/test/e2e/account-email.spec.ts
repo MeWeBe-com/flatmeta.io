@@ -60,12 +60,20 @@ test('password sign-in from the dialog, with a "Forgot password?" link', async (
   await form.getByLabel('Password').fill('correct horse battery');
   await form.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/dashboard/, { timeout: 20_000 });
+  await page.waitForLoadState('networkidle').catch(() => undefined);
 
   // Settings → Email address: asks for the current password, then says to check the new inbox.
   await page.goto('/dashboard/settings');
+  await page.waitForLoadState('networkidle').catch(() => undefined);
   const card = page.getByTestId('email-card');
-  await card.getByLabel('New email address').fill(`new-${stamp()}@test.dev`);
-  await card.getByLabel('Current password').fill('correct horse battery');
+  const newEmail = `new-${stamp()}@test.dev`;
+  // Fill until the values stick: typing before the page hydrates is wiped by the first render (slow CI).
+  await expect(async () => {
+    await card.getByLabel('New email address').fill(newEmail);
+    await card.getByLabel('Current password').fill('correct horse battery');
+    await expect(card.getByLabel('New email address')).toHaveValue(newEmail, { timeout: 1000 });
+    await expect(card.getByRole('button', { name: 'Send the confirmation link' })).toBeEnabled({ timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
   await card.getByRole('button', { name: 'Send the confirmation link' }).click();
-  await expect(card.getByRole('status')).toContainText('Check the new inbox');
+  await expect(card.getByRole('status')).toContainText('Check the new inbox', { timeout: 15_000 });
 });

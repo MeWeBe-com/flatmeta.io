@@ -204,7 +204,7 @@ export default async function authRoutes(app: App) {
   app.post(
     '/v1/auth/password-login',
     {
-      config: { rateLimit: { max: 8, timeWindow: '1 minute' } },
+      config: { rateLimit: { max: 8 * config.RATE_LIMIT_SCALE, timeWindow: '1 minute' } },
       schema: {
         tags: ['auth'],
         summary: 'Sign in with email and password (only for accounts that set one; the email code always works)',

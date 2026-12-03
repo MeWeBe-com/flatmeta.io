@@ -64,7 +64,8 @@ const password = z.string().min(10).max(200);
 const token = z.string().min(20).max(200);
 
 export default async function accountRoutes(app: App) {
-  const strict = { rateLimit: { max: Math.max(1, Math.min(config.AUTH_RATE_LIMIT_PER_MINUTE, 5)), timeWindow: '1 minute' } };
+  // 5 a minute per IP in production; RATE_LIMIT_SCALE raises it only on the CI test stack (many tests, one IP).
+  const strict = { rateLimit: { max: 5 * config.RATE_LIMIT_SCALE, timeWindow: '1 minute' } };
 
   app.post(
     '/v1/auth/password-reset',
