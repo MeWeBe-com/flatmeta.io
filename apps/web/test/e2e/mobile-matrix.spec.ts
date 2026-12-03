@@ -117,7 +117,9 @@ export async function measure(page: Page, touch: boolean): Promise<Measured> {
           out.push({ check: 'offscreen', detail: `${describe(el)} at x ${Math.round(r.left)}→${Math.round(r.right)}, y ${Math.round(r.top)}→${Math.round(r.bottom)}` });
           continue;
         }
-        if (!scroller && !matches(el, tapAllow)) {
+        // Map markers (other players' avatars, plot pins) move with the map and pass under the HUD as you pan: being
+        // covered at one moment is not a layout bug. They still get every other check.
+        if (!scroller && !matches(el, tapAllow) && !el.closest('.maplibregl-marker')) {
           const cx = Math.min(W - 1, Math.max(0, r.left + r.width / 2));
           const cy = Math.min(H - 1, Math.max(0, r.top + r.height / 2));
           const hit = document.elementFromPoint(cx, cy);

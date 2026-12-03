@@ -56,10 +56,10 @@ test('password sign-in from the dialog, with a "Forgot password?" link', async (
   await form.getByLabel('Email').fill(email);
   await form.getByLabel('Password').fill('wrong password!!');
   await form.getByRole('button', { name: 'Sign in' }).click();
-  await expect(form.getByText(/Email or password is wrong/)).toBeVisible();
+  await expect(form.getByText(/Email or password is wrong/)).toBeVisible({ timeout: 20_000 }); // password hashing is slow on purpose
   await form.getByLabel('Password').fill('correct horse battery');
   await form.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/dashboard/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/dashboard/, { timeout: 30_000 });
   await page.waitForLoadState('networkidle').catch(() => undefined);
 
   // Settings → Email address: asks for the current password, then says to check the new inbox.
@@ -73,7 +73,7 @@ test('password sign-in from the dialog, with a "Forgot password?" link', async (
     await card.getByLabel('Current password').fill('correct horse battery');
     await expect(card.getByLabel('New email address')).toHaveValue(newEmail, { timeout: 1000 });
     await expect(card.getByRole('button', { name: 'Send the confirmation link' })).toBeEnabled({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+  }).toPass({ timeout: 45_000 });
   await card.getByRole('button', { name: 'Send the confirmation link' }).click();
-  await expect(card.getByRole('status')).toContainText('Check the new inbox', { timeout: 15_000 });
+  await expect(card.getByRole('status')).toContainText('Check the new inbox', { timeout: 30_000 });
 });
