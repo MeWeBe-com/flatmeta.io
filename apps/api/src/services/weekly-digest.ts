@@ -18,20 +18,22 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 
 interface PlotWeek { title: string; slug: string; visitors: number; likes: number; signatures: number }
 
-export function digestEmail(name: string, handle: string, plots: PlotWeek[], unsub: string): EmailContent {
+export function digestEmail(_name: string, handle: string, plots: PlotWeek[], unsub: string): EmailContent {
   const total = plots.reduce((n, p) => n + p.visitors, 0);
   const subject = total > 0 ? `${total} ${total === 1 ? 'person' : 'people'} visited your land this week` : `Your week on ${config.APP_NAME}`;
   const share = `${config.APP_URL}/@${handle}`;
-  const lines = plots.map((p) => `• ${p.title}: ${p.visitors} visitor${p.visitors === 1 ? '' : 's'}, ${p.likes} like${p.likes === 1 ? '' : 's'}, ${p.signatures} guestbook signature${p.signatures === 1 ? '' : 's'}`);
-  const text = [`Hi ${name},`, '', 'Here is your week on FlatMeta:', '', ...lines, '', `Share your land to get more visitors: ${share}`, `Edit your plots: ${config.APP_URL}/dashboard`, '', `Unsubscribe from this weekly email: ${unsub}`].join('\n');
+  // Fixed wording (3 Dec 2026 email audit): no display name and no plot titles, which owners type. Plots are numbered
+  // and linked to their page on this site.
+  const lines = plots.map((p, i) => `• Plot ${i + 1} (${config.APP_URL}/p/${p.slug}): ${p.visitors} visitor${p.visitors === 1 ? '' : 's'}, ${p.likes} like${p.likes === 1 ? '' : 's'}, ${p.signatures} guestbook signature${p.signatures === 1 ? '' : 's'}`);
+  const text = ['Hi,', '', 'Here is your week on FlatMeta:', '', ...lines, '', `Share your land to get more visitors: ${share}`, `Edit your plots: ${config.APP_URL}/dashboard`, '', `Unsubscribe from this weekly email: ${unsub}`].join('\n');
   const rows = plots
-    .map((p) => `<tr><td style="padding:8px 0;border-bottom:1px solid #26305A"><a href="${esc(`${config.APP_URL}/p/${p.slug}`)}" style="color:#FFFFFF;font-weight:600;text-decoration:none">${esc(p.title)}</a><div style="font-size:13px;color:#C9D1EA">${p.visitors} visitors · ${p.likes} likes · ${p.signatures} signatures</div></td></tr>`)
+    .map((p, i) => `<tr><td style="padding:8px 0;border-bottom:1px solid #26305A"><a href="${esc(`${config.APP_URL}/p/${p.slug}`)}" style="color:#FFFFFF;font-weight:600;text-decoration:none">Plot ${i + 1}</a><div style="font-size:13px;color:#C9D1EA">${p.visitors} visitors · ${p.likes} likes · ${p.signatures} signatures</div></td></tr>`)
     .join('');
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>
 <body style="margin:0;background:#0B1020;font-family:Inter,Segoe UI,Arial,sans-serif;color:#E8ECF8"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:40px 16px">
 <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;width:100%;background:#141B33;border-radius:20px;padding:32px">
 <tr><td style="font-size:20px;font-weight:700;color:#2DE2C4">◆ ${esc(config.APP_NAME)}</td></tr>
-<tr><td style="padding-top:16px;font-size:18px;font-weight:600;color:#FFFFFF">Hi ${esc(name)}, here is your week</td></tr>
+<tr><td style="padding-top:16px;font-size:18px;font-weight:600;color:#FFFFFF">Here is your week</td></tr>
 <tr><td style="padding-top:12px"><table role="presentation" width="100%">${rows}</table></td></tr>
 <tr><td style="padding-top:22px"><a href="${esc(share)}" style="display:inline-block;background:#2DE2C4;color:#0B1020;font-weight:700;text-decoration:none;padding:12px 20px;border-radius:999px">Share my land</a></td></tr>
 <tr><td style="padding-top:20px;font-size:12px;color:#7C86A8">You get this because you own land on ${esc(config.APP_NAME)}. <a href="${esc(unsub)}" style="color:#7C86A8">Unsubscribe</a></td></tr>

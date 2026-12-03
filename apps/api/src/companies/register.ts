@@ -225,8 +225,9 @@ export async function companyDigest(now = new Date()) {
     .where(and(gte(schema.takedownRequests.createdAt, start), lt(schema.takedownRequests.createdAt, end)));
   const lines = {
     added: added.map((a) => `${a.name} (${a.cc ?? '?'}): ${site}/p/${a.slug}`),
-    claims: claims.map((c) => `${c.org} (${c.status}): ${site}/p/${c.slug}`),
-    removals: removals.map((r) => `${r.title}${r.org ? ` (${r.org})` : ''}: ${site}/p/${r.slug}`),
+    // Visitor-typed organisation names stay on the admin page, never in an email (3 Dec 2026 email audit).
+    claims: claims.map((c) => `Claim (${c.status}): ${site}/p/${c.slug}`),
+    removals: removals.map((r) => `Removal request: ${site}/p/${r.slug}`),
   };
   if (!lines.added.length && !lines.claims.length && !lines.removals.length) return { sent: 0, ...counts(lines) };
   const sent = await emailAdmins(templates.adminCompanyDigest(start.toISOString().slice(0, 10), lines));

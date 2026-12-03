@@ -31,6 +31,11 @@ export type EmailType =
   | 'welcome'
   | 'activation'
   | 'admin_company_digest'
+  | 'password_reset'
+  | 'password_changed'
+  | 'email_change_confirm'
+  | 'email_change_taken'
+  | 'email_changed'
   | 'notice';
 
 export interface EmailContent {
@@ -73,6 +78,7 @@ ${b.footnote ? `<tr><td style="padding-top:20px;font-size:12px;line-height:1.5;c
 }
 
 const IGNORE = "If you didn't ask for this, you can ignore this email.";
+const PLAN_LABELS: Record<string, string> = { plus: 'Plus', business: 'Business', brand: 'Brand' };
 
 /**
  * 1 Dec 2026 (Aku's rule): an email that goes to an address someone typed into a form (sign-in, invites, claims,
@@ -102,16 +108,16 @@ export const templates = {
       button: { label: 'See the invite', path: '/clans' },
     }),
 
-  listingSold: (plot: { title: string; slug: string }, priceCents: number, feeCents: number) =>
-    render('listing_sold', `You sold ${plot.title} for ${money(priceCents)}`, {
-      title: `Sold: ${plot.title}`,
+  listingSold: (_plot: { slug: string }, priceCents: number, feeCents: number) =>
+    render('listing_sold', `You sold a plot for ${money(priceCents)}`, {
+      title: 'Your plot was sold',
       paragraphs: [`Your plot sold for ${money(priceCents)}. After the ${money(feeCents)} platform fee, ${money(priceCents - feeCents)} was added to your balance.`, 'Payouts go out automatically once your payout account is set up in Billing.'],
       button: { label: 'Open Billing', path: '/dashboard/billing' },
     }),
 
-  listingPurchased: (plot: { title: string; slug: string }, priceCents: number) =>
-    render('listing_purchased', `${plot.title} is yours`, {
-      title: `You bought ${plot.title}`,
+  listingPurchased: (plot: { slug: string }, priceCents: number) =>
+    render('listing_purchased', `Your new plot on ${config.APP_NAME} is yours`, {
+      title: 'You bought a plot',
       paragraphs: [`Payment of ${money(priceCents)} received. The plot and everything on it is now yours to design.`],
       button: { label: 'Open your plot', path: `/p/${plot.slug}` },
     }),
@@ -122,12 +128,15 @@ export const templates = {
       paragraphs: [reason, `We refunded the full ${money(amountCents)} to your payment method. It usually appears within 5 to 10 days.`],
     }),
 
-  paymentFailed: (plan: string, portalPath: string) =>
-    render('payment_failed', `Payment failed for your ${plan} plan`, {
-      title: 'We couldn’t take your payment',
-      paragraphs: [`The latest payment for your FlatMeta ${plan} plan didn’t go through. Stripe will retry automatically over the next few days; your plan stays active meanwhile.`, 'Update your card to avoid losing your plan features.'],
-      button: { label: 'Update payment method', path: portalPath },
-    }),
+  paymentFailed: (plan: string, portalPath: string) => {
+    const name = PLAN_LABELS[plan] ?? 'paid';
+    return render('payment_failed', `Payment failed: update your card for your ${config.APP_NAME} ${name} plan`, {
+      title: 'Payment failed: please update your card',
+      paragraphs: [`The latest payment for your ${config.APP_NAME} ${name} plan didn’t go through. Stripe will retry automatically over the next few days, and your plan stays active meanwhile.`, 'Update your card to keep your plan features.'],
+      button: { label: 'Update my card', path: portalPath },
+      footnote: 'We never ask for card details by email. The button opens Billing on our site, which hands you to Stripe.',
+    });
+  },
 
   payoutSent: (amountCents: number) =>
     render('payout_sent', `Payout of ${money(amountCents)} is on its way`, {
@@ -157,10 +166,10 @@ export const templates = {
       paragraphs: ["We couldn't confirm that you represent the organisation you named.", ...(note ? [`Note from our team: ${note}`] : []), 'Reply to this email if you can share more details.'],
     }),
 
-  landmarkReady: (plot: { title: string; slug: string }) =>
-    render('landmark_ready', `${plot.title} is now your Landmark`, {
+  landmarkReady: (plot: { slug: string }) =>
+    render('landmark_ready', `Your ${config.APP_NAME} Landmark is live`, {
       title: 'Your Landmark is live',
-      paragraphs: [`${plot.title} now belongs to your organisation, with three months of the Brand plan included. Make it yours with the AI Designer.`],
+      paragraphs: ['The Landmark now belongs to your organisation, with three months of the Brand plan included. Make it yours with the AI Designer.'],
       button: { label: 'Edit your Landmark', path: `/p/${plot.slug}` },
     }),
 
@@ -170,24 +179,24 @@ export const templates = {
       paragraphs: [removed ? 'We have removed the showcase plot you reported. Thank you for letting us know.' : 'We reviewed your request and kept the plot online. Reply to this email if you would like to discuss it.'],
     }),
 
-  adminClaimReview: (orgName: string, email: string, plotTitle: string) =>
-    render('admin_claim_review', `[Admin] Claim to review: ${orgName}`, {
+  adminClaimReview: (..._details: unknown[]) =>
+    render('admin_claim_review', '[Admin] A showcase claim needs manual review', {
       title: 'A showcase claim needs manual review',
-      paragraphs: [`${email} says they represent ${orgName} and wants to claim "${plotTitle}". Their email domain doesn't match the organisation's website.`],
+      paragraphs: ["Someone wants to claim a showcase plot, and their email domain doesn't match the organisation's website. The details are on the claims page."],
       button: { label: 'Review claims', path: '/admin/claims' },
     }),
 
-  adminClaimLead: (orgName: string, email: string, plotTitle: string) =>
-    render('admin_claim_lead', `[Admin] Verified Landmark lead: ${orgName}`, {
+  adminClaimLead: (..._details: unknown[]) =>
+    render('admin_claim_lead', '[Admin] A verified Landmark lead is waiting', {
       title: 'A brand verified its showcase claim',
-      paragraphs: [`${email} verified their work email for ${orgName} and wants "${plotTitle}". Paid checkout is off, so the claim is waiting as a lead: contact them, or enable payments and they can complete it from the claim page.`],
+      paragraphs: ['Someone verified their work email for a showcase plot. Paid checkout is off, so the claim is waiting as a lead: contact them, or enable payments and they can complete it from the claim page. The details are on the claims page.'],
       button: { label: 'Open claims', path: '/admin/claims' },
     }),
 
-  adminTakedown: (name: string, email: string, plotTitle: string, message: string) =>
-    render('admin_takedown', `[Admin] Removal request: ${plotTitle}`, {
+  adminTakedown: (..._details: unknown[]) =>
+    render('admin_takedown', '[Admin] A showcase removal was requested', {
       title: 'A showcase removal was requested',
-      paragraphs: [`${name} <${email}> asks us to remove "${plotTitle}".`, `Message: ${message}`],
+      paragraphs: ['Someone asked us to remove a showcase plot. Their name, address and message are on the requests page. Please handle it within 48 hours.'],
       button: { label: 'Review requests', path: '/admin/claims' },
     }),
 
@@ -225,5 +234,46 @@ export const templates = {
       button: { label: 'Claim my free land', path: '/?claim' },
       footnote: `This is the only reminder we send. Stop product emails (this and the weekly summary): ${unsubscribe}`,
     }),
-  notice: (subject: string, body: string) => render('notice', subject, { title: subject, paragraphs: body.split(/\n{2,}/) }),
+
+  // ── Account security (3 Dec 2026 email audit). Fixed wording: no name, no typed text, no other address. ──
+
+  /** Forgot password: a one-time link, valid for an hour. Sent only when an account exists (the API answers the same either way). */
+  passwordReset: (token: string) =>
+    render('password_reset', `Reset your ${config.APP_NAME} password`, {
+      title: 'Reset your password',
+      paragraphs: [`Someone asked to reset the password for the ${config.APP_NAME} account that uses this email address. Press the button to choose a new one. Every device signed in to the account will be signed out.`],
+      button: { label: 'Choose a new password', path: `/login/reset-password?token=${encodeURIComponent(token)}` },
+      footnote: `The link works once and expires in 1 hour. ${IGNORE} Your password stays the same.`,
+    }),
+
+  passwordChanged: () =>
+    render('password_changed', `Your ${config.APP_NAME} password was changed`, {
+      title: 'Your password was changed',
+      paragraphs: [`The password for your ${config.APP_NAME} account was just changed, and other devices were signed out.`, "If this wasn't you, sign in with an emailed code at once, set a new password in Settings, and reply to this email."],
+      button: { label: 'Sign in', path: '/login' },
+    }),
+
+  /** Change email, step 2: sent to the NEW address. The account's current address is never shown. */
+  emailChangeConfirm: (token: string) =>
+    render('email_change_confirm', `Confirm your new ${config.APP_NAME} email address`, {
+      title: 'Confirm your new email address',
+      paragraphs: [`Someone asked to use this email address for their ${config.APP_NAME} account. Press the button to confirm. Every device signed in to the account will be signed out, and you sign in again with this address.`],
+      button: { label: 'Confirm this address', path: `/login/confirm-email?token=${encodeURIComponent(token)}` },
+      footnote: `The link works once and expires in 1 hour. ${IGNORE} Nothing will change.`,
+    }),
+
+  /** Change email to an address that already has an account: nothing changes; that owner is told, in fixed words. */
+  emailChangeTaken: () =>
+    render('email_change_taken', `Someone tried to use this address on ${config.APP_NAME}`, {
+      title: 'This address already has an account',
+      paragraphs: [`Someone asked to move another ${config.APP_NAME} account to this email address. This address already has its own account, so nothing changed.`],
+      footnote: IGNORE,
+    }),
+
+  /** Change email, done: sent to the OLD address. */
+  emailChanged: () =>
+    render('email_changed', `Your ${config.APP_NAME} email address was changed`, {
+      title: 'Your email address was changed',
+      paragraphs: [`The ${config.APP_NAME} account that used this address now signs in with a different one, and every device was signed out.`, "If this wasn't you, reply to this email at once so we can lock the account and help you get it back."],
+    }),
 };

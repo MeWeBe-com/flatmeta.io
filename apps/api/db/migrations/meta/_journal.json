@@ -127,6 +127,13 @@
       "when": 1796297169255,
       "tag": "0017_ai_credits_paid",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796300000000,
+      "tag": "0018_account_tokens",
+      "breakpoints": true
     }
   ]
 }

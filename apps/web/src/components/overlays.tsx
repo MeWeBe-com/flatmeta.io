@@ -92,7 +92,8 @@ function LevelUp() {
 function SignInDialog() {
   const { signInOpen, closeSignIn, onSignedIn, signInReason } = useSession();
   const { handleGame, toast } = useGame();
-  const [step, setStep] = useState<'email' | 'code'>('email');
+  const [step, setStep] = useState<'email' | 'code' | 'password'>('email');
+  const [password, setPassword] = useState('');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [devCode, setDevCode] = useState<string | null>(null);
@@ -107,10 +108,28 @@ function SignInDialog() {
       track('signin_shown');
       setStep('email');
       setCode('');
+      setPassword('');
       setError(null);
       setDevCode(null);
     }
   }, [signInOpen]);
+
+  // Accounts that set a password in Settings can use it here; the emailed code always works too.
+  const passwordLogin = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await post('/auth/password-login', { email, password });
+      setPassword('');
+      track('signin_done');
+      toast({ kind: 'success', title: t('auth.welcomeBack') });
+      onSignedIn();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not sign in');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const send = async () => {
     setBusy(true);
@@ -152,7 +171,27 @@ function SignInDialog() {
   return (
     <Modal open={signInOpen} onClose={closeSignIn} title={t('auth.title')}>
       {signInReason && <p className="text-sm mb-4 rounded-xl px-3 py-2 bg-[rgb(45_226_196/.08)] text-[var(--color-teal)]">{signInReason}</p>}
-      {step === 'email' ? (
+      {step === 'password' ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void passwordLogin();
+          }}
+          className="space-y-3"
+          data-testid="password-signin"
+        >
+          <label className="label" htmlFor="si-pw-email">{t('auth.email')}</label>
+          <input id="si-pw-email" type="email" required autoComplete="email" className="input" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <label className="label" htmlFor="si-pw">Password</label>
+          <input id="si-pw" type="password" required autoComplete="current-password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} />
+          {error && <p className="text-sm text-[var(--color-coral)]">{error}</p>}
+          <button className="btn-primary w-full btn-lg" disabled={busy || !email || !password}>{busy ? <Spinner /> : null} Sign in</button>
+          <div className="flex justify-between text-sm">
+            <Link className="underline" href="/login/reset-password" onClick={closeSignIn}>Forgot password?</Link>
+            <button type="button" className="underline" onClick={() => { setError(null); setStep('email'); }}>Use an email code instead</button>
+          </div>
+        </form>
+      ) : step === 'email' ? (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -179,6 +218,9 @@ function SignInDialog() {
           <button className={clsx('w-full', googleAuth ? 'btn-ghost' : 'btn-primary btn-lg')} disabled={busy || !email}>
             {busy ? <Spinner /> : <Mail size={18} />} {t('auth.sendCode')}
           </button>
+          <p className="text-xs text-center">
+            <button type="button" className="underline muted" onClick={() => { setError(null); setStep('password'); }}>Sign in with a password</button>
+          </p>
           <p className="text-xs muted text-center">By continuing you agree to our <Link className="underline" href="/legal/terms">Terms</Link> and <Link className="underline" href="/legal/privacy">Privacy policy</Link>.</p>
         </form>
       ) : (

@@ -8,6 +8,7 @@ import type { Order, OrderItem, User } from '../db/schema.js';
 import { HttpError, badRequest, comingSoon } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
 import { emailUser, quietly, templates } from '../email/index.js';
+import { key, redis } from '../lib/redis.js';
 import { SUBSCRIPTION_PRICES, UPGRADES, type UpgradeKind } from '../lib/pricing.js';
 import { notify, publishActivity } from '../game/activity.js';
 import { recordAction, unlock } from '../game/engine.js';
@@ -384,6 +385,7 @@ export async function upsertSubscription(input: {
   currentPeriodEnd: Date | null;
   cancelAtPeriodEnd: boolean;
 }) {
+  const [before] = await db.select({ status: schema.subscriptions.status }).from(schema.subscriptions).where(eq(schema.subscriptions.stripeSubscriptionId, input.stripeSubscriptionId));
   await db
     .insert(schema.subscriptions)
     .values(input)
@@ -392,6 +394,11 @@ export async function upsertSubscription(input: {
       set: { status: input.status, plan: input.plan, interval: input.interval, currentPeriodEnd: input.currentPeriodEnd, cancelAtPeriodEnd: input.cancelAtPeriodEnd, updatedAt: new Date() },
     });
   await applyPlan(input.userId, input.orgId);
+  // Email audit (3 Dec 2026): a Plus, Business or Brand subscription that just went past_due gets the "update your
+  // card" email, even when Stripe's invoice.payment_failed event is missed or arrives later.
+  if (input.status === 'past_due' && before?.status !== 'past_due' && input.userId) {
+    await sendPaymentFailedEmail({ ...input, userId: input.userId });
+  }
   if (input.orgId && (input.plan === 'business' || input.plan === 'brand') && input.status === 'active' && input.userId) {
     await unlock(input.userId, 'business-verified').catch(() => undefined);
   }
@@ -412,6 +419,22 @@ export async function mockSubscribe(id: string, user: User) {
     currentPeriodEnd: new Date(Date.now() + (interval === 'year' ? 365 : 30) * 86400_000),
     cancelAtPeriodEnd: false,
   });
+}
+
+/**
+ * "Payment failed: update your card", at most once per subscription per billing period, whichever webhook arrives first
+ * (invoice.payment_failed, or the subscription turning past_due). Fixed wording, links to our Billing page only.
+ */
+export async function sendPaymentFailedEmail(sub: { stripeSubscriptionId: string; plan: string; userId: string; orgId: string | null; currentPeriodEnd: Date | null }) {
+  const period = sub.currentPeriodEnd ? sub.currentPeriodEnd.toISOString().slice(0, 10) : 'none';
+  const once = key('payment-failed-email', sub.stripeSubscriptionId, period);
+  try {
+    if ((await redis.set(once, '1', 'EX', 40 * 86400, 'NX')) !== 'OK') return false;
+  } catch {
+    /* Redis down: send anyway; the email's idempotency key still stops a double send within 24 h */
+  }
+  await quietly(emailUser(sub.userId, templates.paymentFailed(sub.plan, sub.orgId ? '/dashboard/orgs' : '/dashboard/billing'), { idempotencyKey: `payment-failed-${sub.stripeSubscriptionId}-${period}` }));
+  return true;
 }
 
 export function subscriptionFromStripe(sub: Stripe.Subscription) {
@@ -477,8 +500,8 @@ export async function handleStripeEvent(event: Stripe.Event) {
         const [sub] = await db.select().from(schema.subscriptions).where(eq(schema.subscriptions.stripeSubscriptionId, subId));
         if (sub?.userId) {
           await notify(sub.userId, 'payment_failed', { plan: sub.plan, attempt: inv.attempt_count ?? 1 });
-          // One email per invoice, however often Stripe retries.
-          await quietly(emailUser(sub.userId, templates.paymentFailed(sub.plan, sub.orgId ? '/dashboard/orgs' : '/dashboard/billing'), { idempotencyKey: `payment-failed-${inv.id}` }));
+          // One email per subscription and billing period, however often Stripe retries (and with past_due, above).
+          await sendPaymentFailedEmail({ ...sub, userId: sub.userId });
         } else logger.warn({ subscription: subId }, 'invoice.payment_failed for an unknown subscription');
       }
       break;

@@ -159,6 +159,24 @@ export const sessions = pgTable(
   (t) => [index('sessions_user_idx').on(t.userId)],
 );
 
+/** One-time links for "forgot password" and "change email" (routes/account.ts). Only the token's hash is stored. */
+export const accountTokens = pgTable(
+  'account_tokens',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    purpose: text('purpose').notNull(), // password_reset | email_change
+    tokenHash: text('token_hash').notNull().unique(),
+    newEmail: citext('new_email'),
+    expiresAt: ts('expires_at').notNull(),
+    usedAt: ts('used_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('account_tokens_user_idx').on(t.userId, t.purpose, t.createdAt)],
+);
+
 export const organizations = pgTable('organizations', {
   id: id(),
   slug: citext('slug').notNull().unique(),

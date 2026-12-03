@@ -1,12 +1,13 @@
 import { sendWelcome } from '../services/onboarding.js';
 import { attachReferrer } from '../services/referrals.js';
-import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { App } from '../app.js';
 import { config, devCodeEcho, publicSiteUrl } from '../config.js';
 import { logger } from '../lib/logger.js';
 import { db, schema } from '../db/client.js';
-import { createSession, destroySession, requireUser } from '../lib/auth.js';
+import { createSession, destroySession, requireUser, SESSION_COOKIE } from '../lib/auth.js';
+import { sendEmail, templates } from '../email/index.js';
 import { hashPassword, hashToken, randomToken, safeEqual, sixDigitCode, verifyPassword } from '../lib/crypto.js';
 import { badRequest, tooMany } from '../lib/errors.js';
 import { sendCodeEmail } from '../lib/mail.js';
@@ -246,6 +247,12 @@ export default async function authRoutes(app: App) {
       }
       const passwordHash = req.body.password === null ? null : await hashPassword(req.body.password);
       await db.update(schema.users).set({ passwordHash, updatedAt: new Date() }).where(eq(schema.users.id, user.id));
+      // Email audit (3 Dec 2026): any password change signs out every OTHER device (this one stays signed in), voids
+      // open reset links, and tells the account's address in fixed words.
+      const current = req.cookies[SESSION_COOKIE];
+      await db.delete(schema.sessions).where(and(eq(schema.sessions.userId, user.id), ...(current ? [ne(schema.sessions.tokenHash, hashToken(current))] : [])));
+      await db.update(schema.accountTokens).set({ usedAt: new Date() }).where(and(eq(schema.accountTokens.userId, user.id), eq(schema.accountTokens.purpose, 'password_reset'), isNull(schema.accountTokens.usedAt)));
+      await sendEmail(row!.email, templates.passwordChanged()).catch(() => undefined);
       return { ok: true, hasPassword: !!passwordHash };
     },
   );

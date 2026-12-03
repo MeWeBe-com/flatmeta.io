@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { SITE_HOST } from '@/lib/config';
-import { KeyRound, Save, User } from 'lucide-react';
+import Link from 'next/link';
+import { AtSign, KeyRound, Save, User } from 'lucide-react';
 import { ApiError, api, patch, post, put } from '@/lib/api';
 import type { AvatarLook, Country } from '@/lib/types';
 import { ACCESSORIES, COLORS, FACES, FaceBadge } from '@/components/face-badge';
@@ -87,6 +88,7 @@ export default function SettingsPage() {
 
       <WeeklyEmailCard on={u.weeklyEmail !== false} onChanged={refresh} />
       <PasswordCard hasPassword={u.hasPassword} email={u.email} onChanged={refresh} />
+      <EmailCard hasPassword={u.hasPassword} email={u.email} />
     </div>
   );
 }
@@ -126,6 +128,7 @@ function PasswordCard({ hasPassword, email, onChanged }: { hasPassword: boolean;
             <button className="btn-primary" disabled={busy || !current || next.length < 10} onClick={() => void run(() => put('/me/password', { password: next, current }), 'Password changed')}>Change password</button>
             <button className="btn-ghost" disabled={busy || !current} onClick={() => void run(() => put('/me/password', { password: null, current }), 'Password removed')}>Remove password</button>
           </div>
+          <p className="text-xs muted sm:col-span-2">Changing your password signs out your other devices. <Link className="underline" href="/login/reset-password">Forgot your current password?</Link></p>
         </div>
       ) : (
         <div className="space-y-3 max-w-xl">
@@ -138,6 +141,59 @@ function PasswordCard({ hasPassword, email, onChanged }: { hasPassword: boolean;
               <button className="btn-primary sm:col-span-2" disabled={busy || code.length !== 6 || next.length < 10} onClick={() => void run(() => put('/me/password', { password: next, code }), 'Password set')}>Set password</button>
             </div>
           )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Change email (3 Dec 2026 email audit): confirm it is you (current password, or a code sent to the current address),
+ * then open the link we send to the new address. The old address is told, and every device is signed out.
+ */
+function EmailCard({ hasPassword, email }: { hasPassword: boolean; email: string }) {
+  const { toast } = useGame();
+  const [next, setNext] = useState('');
+  const [current, setCurrent] = useState('');
+  const [code, setCode] = useState('');
+  const [codeSent, setCodeSent] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const fail = (e: unknown) => toast({ kind: 'error', title: e instanceof ApiError ? e.message : 'That did not work' });
+  const submit = async () => {
+    setBusy(true);
+    try {
+      await post('/me/email', { email: next, ...(hasPassword ? { current } : { code }) });
+      setPending(true);
+      setCurrent('');
+      setCode('');
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="surface p-6 space-y-4" data-testid="email-card">
+      <h2 className="font-bold flex items-center gap-2"><AtSign size={16} /> Email address</h2>
+      <p className="text-sm muted">You sign in with <strong>{email}</strong>. To change it, confirm it is you, then open the link we email to the new address within 1 hour. We tell your current address, and every device is signed out.</p>
+      {pending ? (
+        <p role="status" className="text-sm">Check the new inbox: open the link we sent to finish the change. Nothing changes until you do.</p>
+      ) : (
+        <div className="grid sm:grid-cols-2 gap-3 max-w-xl">
+          <label><span className="label">New email address</span><input className="input" type="email" autoComplete="email" value={next} onChange={(e) => setNext(e.target.value)} /></label>
+          {hasPassword ? (
+            <label><span className="label">Current password</span><input className="input" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} /></label>
+          ) : codeSent ? (
+            <label><span className="label">Code sent to {email}</span><input className="input" inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} /></label>
+          ) : (
+            <div className="flex items-end">
+              <button className="btn-ghost w-full" disabled={busy} onClick={() => void post('/auth/request-code', { email }).then(() => setCodeSent(true)).catch(fail)}>Email a code to {email}</button>
+            </div>
+          )}
+          <button className="btn-primary sm:col-span-2" disabled={busy || !next.includes('@') || (hasPassword ? !current : code.length !== 6)} onClick={() => void submit()}>
+            {busy ? <Spinner /> : null} Send the confirmation link
+          </button>
         </div>
       )}
     </section>

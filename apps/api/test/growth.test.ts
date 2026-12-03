@@ -89,7 +89,8 @@ describe('weekly owner email (G11)', () => {
     expect((await sendWeeklyDigests({ userIds: [owner.user.id] })).sent).toBe(1);
     const mail = outbox.slice(before).find((m) => m.type === 'weekly_digest');
     expect(mail?.to).toBe(owner.user.email);
-    expect(mail?.text).toContain(plot.title);
+    expect(mail?.text).not.toContain(plot.title); // fixed wording: no typed titles (3 Dec 2026 email audit)
+    expect(mail?.text).toContain(`/p/${plot.slug}`);
     const unsub = mail!.headers!['List-Unsubscribe']!.slice(1, -1);
     expect(mail!.headers!['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
     expect((await sendWeeklyDigests({ userIds: [owner.user.id] })).sent).toBe(0); // not twice in a week

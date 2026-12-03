@@ -41,7 +41,7 @@ const optedOut = () => {
 /** Loads GA4 once, after consent. Advertising signals stay denied (no AW- tag, no Google Signals). */
 // The hidden live test checkout (app/checkout/test): no analytics there at all. GA's page view would send the page
 // address, token included, to Google; and no purchase or begin_checkout event may come from the test.
-const TEST_CHECKOUT_PATH = /^\/checkout\/test\//;
+const TEST_CHECKOUT_PATH = /^\/(checkout\/test|login\/reset-password|login\/confirm-email)(\/|$)/;
 
 function loadGa() {
   if (!GA_ID || window.gtag || TEST_CHECKOUT_PATH.test(location.pathname)) return;

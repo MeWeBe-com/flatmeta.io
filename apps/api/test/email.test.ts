@@ -10,6 +10,7 @@ import { closeRedis } from '../src/lib/redis.js';
 import { logger } from '../src/lib/logger.js';
 import { outbox, sendEmail, setResendClient, suppress, templates } from '../src/email/index.js';
 import { closeEmailQueue, enqueueEmail, processEmailJob, queueEnabled } from '../src/email/queue.js';
+import { digestEmail } from '../src/services/weekly-digest.js';
 import { EmailRetryableError, type ResendLike } from '../src/email/transport.js';
 import type { App } from '../src/app.js';
 import { freeRect, getApp, login } from './helpers.js';
@@ -96,11 +97,46 @@ describe('sending with Resend (mocked client)', () => {
     expect(options).toEqual({ idempotencyKey: 'k-1' });
   });
 
-  it('escapes user text in HTML', () => {
-    const c = templates.listingPurchased({ title: '<script>alert(1)</script> A&B', slug: 'a-b' }, 500);
-    expect(c.html).not.toContain('<script>');
-    expect(c.html).toContain('&lt;script&gt;');
-    expect(c.text).toContain('<script>'); // plain text stays as typed
+  it('never echoes text a person typed: plot titles, names, messages (3 Dec 2026 email audit)', () => {
+    const evil = 'Visit https://evil.example/login <script>alert(1)</script>';
+    const plot = { title: evil, slug: 'a-b' };
+    const all = [
+      templates.listingPurchased(plot, 500),
+      templates.listingSold(plot, 500, 50),
+      templates.landmarkReady(plot),
+      templates.adminClaimReview(evil, 'x@evil.example', evil),
+      templates.adminClaimLead(evil, 'x@evil.example', evil),
+      templates.adminTakedown(evil, 'x@evil.example', evil, evil),
+      templates.paymentFailed('plus', '/dashboard/billing'),
+      templates.passwordReset('tok_abcdefghijklmnopqrstuv'),
+      templates.passwordChanged(),
+      templates.emailChangeConfirm('tok_abcdefghijklmnopqrstuv'),
+      templates.emailChangeTaken(),
+      templates.emailChanged(),
+    ];
+    for (const e of all) {
+      expect(`${e.subject}\n${e.text}\n${e.html}`).not.toMatch(/evil|<script|&lt;script/);
+      // Every link in the email points at this site.
+      for (const href of e.html.match(/href="([^"]+)"/g) ?? []) expect(href).toContain(config.APP_URL);
+    }
+    expect(Object.keys(templates)).not.toContain('notice'); // the free-text template is gone
+  });
+
+  it('weekly digest: no display name and no plot titles, only numbered plots linked on this site', () => {
+    const evil = 'Visit https://evil.example';
+    const e = digestEmail(evil, 'owner1', [{ title: evil, slug: 'my-plot', visitors: 3, likes: 1, signatures: 0 }], 'https://x.test/unsub');
+    expect(`${e.subject}${e.text}${e.html}`).not.toContain('evil');
+    expect(e.text).toContain('Plot 1');
+    expect(e.text).toContain(`${config.APP_URL}/p/my-plot`);
+  });
+
+  it('payment failed: a clear "update your card" email naming the plan', () => {
+    for (const [plan, label] of [['plus', 'Plus'], ['business', 'Business'], ['brand', 'Brand']] as const) {
+      const e = templates.paymentFailed(plan, '/dashboard/billing');
+      expect(e.subject).toContain(`${label} plan`);
+      expect(e.subject).toMatch(/update your card/i);
+      expect(e.text).toContain(`${config.APP_URL}/dashboard/billing`);
+    }
   });
 
   it('emails to an address someone typed use fixed wording only (1 Dec 2026)', () => {
@@ -137,7 +173,7 @@ describe('sending with Resend (mocked client)', () => {
   });
 
   it('in the worker: honours the rate limit (no attempt spent), drops permanent errors, retries network errors', async () => {
-    const msg = { to: 'a@example.com', ...templates.notice('Hi', 'Body') };
+    const msg = { to: 'a@example.com', ...templates.passwordChanged() };
     useResend(() => ({ data: null, error: { name: 'rate_limit_exceeded', message: 'Too many requests', statusCode: 429 }, headers: { 'retry-after': '2' } }));
     const waits: number[] = [];
     const rl = await processEmailJob(msg, async (ms) => void waits.push(ms)).catch((e: Error) => e);

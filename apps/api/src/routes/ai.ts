@@ -51,7 +51,11 @@ export default async function aiRoutes(app: App) {
         })
         .catch(async (err) => {
           logger.error({ err, jobId }, 'Design job failed');
-          await db.update(schema.aiJobs).set({ status: 'failed', error: (err as Error).message.slice(0, 500), finishedAt: new Date() }).where(eq(schema.aiJobs.id, jobId));
+          await db
+            .update(schema.aiJobs)
+            .set({ status: 'failed', error: (err as Error).message.slice(0, 500), finishedAt: new Date() })
+            .where(eq(schema.aiJobs.id, jobId))
+            .catch((e: Error) => logger.error({ err: e.message, jobId }, 'Design job: could not record the failure')); // never an unhandled rejection
         });
       return { jobId, status: 'running' };
     },
