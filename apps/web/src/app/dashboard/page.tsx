@@ -54,7 +54,7 @@ export default function DashboardHome() {
         <Stat label="Plots" value={plots?.length ?? '–'} icon="flag" />
         <Stat label="XP" value={progress?.xp.toLocaleString() ?? '–'} icon="sparkles" />
         <Stat label="Badges" value={`${unlocked}/${progress?.achievements.length ?? 0}`} icon="trophy" />
-        <Stat label="AI designs left" value={progress?.credits.unlimited ? '∞' : progress?.credits.remaining ?? '–'} icon="palette" />
+        <Stat label="Designs left" value={progress?.credits.unlimited ? '∞' : progress?.credits.remaining ?? '–'} icon="palette" />
       </div>
       <section>
         <SectionTitle action={<Link href="/dashboard/plots" className="text-sm muted hover:text-[var(--text)]">All plots →</Link>}>Your plots</SectionTitle>

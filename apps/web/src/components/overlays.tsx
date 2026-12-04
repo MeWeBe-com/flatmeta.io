@@ -320,7 +320,7 @@ function UpgradeDialog() {
     }
   };
   return (
-    <Modal open onClose={close} title={hit.upsell === 'business' ? 'A Business plan feature' : hit.upsell === 'credits' ? 'Out of AI designs' : 'Unlock this with Plus'}>
+    <Modal open onClose={close} title={hit.upsell === 'business' ? 'A Business plan feature' : hit.upsell === 'credits' ? (aiDesigns ? 'Out of AI designs' : 'Out of designs') : 'Unlock this with Plus'}>
       <div className="space-y-4" aria-label="Upgrade">
         <p className="text-sm muted">{hit.message}</p>
         {!PAID_CHECKOUT ? (
@@ -329,7 +329,7 @@ function UpgradeDialog() {
           <>
             <ul className="text-sm space-y-1">
               <li>✓ Custom HTML and JavaScript on your plots</li>
-              <li>✓ 10 plots, 30 AI designs a month, premium frames</li>
+              <li>✓ 10 plots, 30 {aiDesigns ? 'AI' : 'template'} designs a month, premium frames</li>
               <li>✓ 10% off land</li>
             </ul>
             <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Billing period">

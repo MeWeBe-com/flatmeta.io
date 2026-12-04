@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 
 const FEATURES = [
   { icon: MapPinned, title: 'Your spot on the living map', body: 'A glowing plot on the exact block where your customers are, visible from the globe down to the street.' },
-  { icon: Sparkles, title: 'Designed by AI in a minute', body: 'Describe your place; the AI Designer writes the copy and paints original artwork. Three options, one click.' },
+  { icon: Sparkles, title: 'Designed in a minute', body: 'Describe your place; the Plot Designer drafts the copy and original artwork. Three options, one click.' },
   { icon: Bot, title: 'Readable by AI agents', body: 'Every plot is clean, structured data (schema.org LocalBusiness) and available over our MCP server, so assistants can recommend you.' },
   { icon: Clock, title: 'Hours, offers and "Open now"', body: 'Opening hours, a live open/closed badge, booking links and a featured offer that changes when you want.' },
   { icon: BadgeCheck, title: 'Verified badge, free', body: 'Prove you work there with an email at your domain or one DNS record, and a verified badge shows on your plot, your organisation page and everywhere you appear. Free on every plan; paying never verifies.' },

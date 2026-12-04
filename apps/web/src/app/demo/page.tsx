@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 
 const STEPS = [
   { icon: MapPinned, title: '1. A spot on the real map', body: 'The page sits on the squares around the real address and glows on the map, from the globe down to the street.' },
-  { icon: Sparkles, title: '2. A page you design in minutes', body: 'Cover, story, hours, an offer and links. The AI Designer drafts it from one sentence.' },
+  { icon: Sparkles, title: '2. A page you design in minutes', body: 'Cover, story, hours, an offer and links. The Plot Designer drafts it from one sentence.' },
   { icon: Bot, title: '3. Read by people and AI', body: 'Every page is schema.org data in our sitemaps and our MCP server, so assistants can recommend it.' },
 ];
 

@@ -51,7 +51,7 @@ export default function ProgressPage() {
                     <span className={clsx('size-9 rounded-xl grid place-items-center shrink-0', q.completed ? 'bg-[rgb(45_226_196/.15)] text-[var(--color-teal)]' : 'bg-white/5 muted')}><NamedIcon name={q.icon} size={16} /></span>
                     <div className="flex-1 min-w-0">
                       <div className="text-sm font-medium">{q.title}</div>
-                      <div className="text-xs muted">{q.description} · +{q.xp} XP{q.credits ? ` · +${q.credits} AI designs` : ''}</div>
+                      <div className="text-xs muted">{q.description} · +{q.xp} XP{q.credits ? ` · +${q.credits} designs` : ''}</div>
                     </div>
                     {q.claimed ? <span className="text-xs text-[var(--color-teal)]">✓</span> : q.completed ? (
                       <button className="btn-gold btn-sm" onClick={() => void claim(q)} disabled={busy === q.key}>{busy === q.key ? <Spinner /> : 'Claim'}</button>

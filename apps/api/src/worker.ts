@@ -11,6 +11,7 @@ import { createEmailWorker } from './email/queue.js';
 import { logger } from './lib/logger.js';
 import { bullConnection, closeRedis } from './lib/redis.js';
 import { reportError } from './lib/error-report.js';
+import { BEAT_EVERY_MS, recordWorkerStart, workerBeat } from './lib/worker-heartbeat.js';
 
 // 3 Dec 2026 (QA: 201 restarts): an 'error' event with no listener, or a stray rejected promise, ended the process
 // and PM2 restarted it. Both are logged (and reported) now; only a real uncaught exception still exits.
@@ -57,6 +58,14 @@ worker.on('error', logError('maintenance worker')); // e.g. Redis dropped: BullM
 const emailWorker = createEmailWorker();
 emailWorker.on('error', logError('email worker'));
 
+// Start count + heartbeat, shown by /v1/health and /readyz (QA: restart loop visible from outside).
+const startedAt = Date.now();
+const beat = () => workerBeat(startedAt).catch((err: Error) => logger.warn({ err: err.message }, 'worker: heartbeat failed'));
+void recordWorkerStart(startedAt).catch((err: Error) => logger.warn({ err: err.message }, 'worker: start not recorded'));
+void beat();
+const beatTimer = setInterval(beat, BEAT_EVERY_MS);
+beatTimer.unref();
+
 logger.info(`Worker started (${Object.keys(JOBS).length} scheduled jobs, env ${config.APP_ENV})`);
 
 // Tiny health endpoint so deploy scripts and monitors can check the worker (WORKER_HEALTH_PORT).
@@ -75,6 +84,7 @@ health.listen(config.WORKER_HEALTH_PORT, config.HOST);
 process.send?.('ready');
 
 const shutdown = async () => {
+  clearInterval(beatTimer);
   health.close();
   await emailWorker.close();
   await worker.close();

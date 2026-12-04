@@ -23,6 +23,7 @@ import authPlugin from './plugins/auth.js';
 import { registerRoutes } from './routes/index.js';
 import { registerMcp } from './mcp/http.js';
 import { TRUSTED_PROXIES } from './lib/trust-proxy.js';
+import { workerStatus } from './lib/worker-heartbeat.js';
 
 const trustProxy = () => (config.TRUST_PROXY ? TRUSTED_PROXIES : false);
 
@@ -130,9 +131,10 @@ export async function buildApp() {
       }
     };
     const [database, cache] = await Promise.all([timed(() => pool.query('select 1')), timed(() => redis.ping())]);
+    const worker = await workerStatus().catch(() => null); // informative: the API is ready without it
     const ok = database.ok && cache.ok;
     reply.header('cache-control', 'no-store');
-    return reply.status(ok ? 200 : 503).send({ ok, env: config.APP_ENV, release, uptimeSeconds: Math.round(process.uptime()), database, redis: cache, time: new Date().toISOString() });
+    return reply.status(ok ? 200 : 503).send({ ok, env: config.APP_ENV, release, uptimeSeconds: Math.round(process.uptime()), database, redis: cache, worker, time: new Date().toISOString() });
   });
   // GL6: browser errors from the web app (error boundaries), forwarded to the error webhook. Rate-limited, scrubbed.
   app.post(

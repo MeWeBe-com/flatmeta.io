@@ -169,7 +169,7 @@ export const templates = {
   landmarkReady: (plot: { slug: string }) =>
     render('landmark_ready', `Your ${config.APP_NAME} Landmark is live`, {
       title: 'Your Landmark is live',
-      paragraphs: ['The Landmark now belongs to your organisation, with three months of the Brand plan included. Make it yours with the AI Designer.'],
+      paragraphs: ['The Landmark now belongs to your organisation, with three months of the Brand plan included. Make it yours with the Plot Designer.'],
       button: { label: 'Edit your Landmark', path: `/p/${plot.slug}` },
     }),
 
@@ -218,7 +218,7 @@ export const templates = {
       paragraphs: [
         `${freeLandSentence(freeCells)} Pick a spot (where you live, work or create), claim it, and it becomes your own page with a cover, links, a gallery and a guestbook.`,
         'Running a business? Add your hours, an offer and booking links, and your page becomes structured data that search engines and AI assistants read. Work for a company? It may already have a reserved landmark: search the companies list.',
-        'It takes about three minutes. The AI Designer can write the first version for you.',
+        'It takes about three minutes. The Plot Designer can write the first version for you.',
       ],
       button: { label: 'Claim my free land', path: '/?claim' },
       footnote: `See a sample page first: ${config.APP_URL}/demo · Companies on the map: ${config.APP_URL}/brands`,

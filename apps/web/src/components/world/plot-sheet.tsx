@@ -175,7 +175,7 @@ export function PlotSheet({ plotId, onClose, onFocus }: { plotId: string; onClos
                 </Link>
               )}
               {plot.canEdit && (
-                <Link href={`/dashboard/plots/${plot.id}?designer=1`} className="btn-ghost" aria-label="AI Designer">
+                <Link href={`/dashboard/plots/${plot.id}?designer=1`} className="btn-ghost" aria-label="Plot Designer">
                   <Sparkles size={16} />
                 </Link>
               )}

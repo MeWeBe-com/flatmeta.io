@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   const web = (process.env.BUILD_SHA || 'unknown').slice(0, 12);
-  let api: { ok: boolean; release?: string; database?: { ok: boolean }; redis?: { ok: boolean } } = { ok: false };
+  let api: { ok: boolean; release?: string; database?: { ok: boolean }; redis?: { ok: boolean }; worker?: unknown } = { ok: false };
   try {
     const r = await fetch(`${API}/v1/health`, { cache: 'no-store', signal: AbortSignal.timeout(4000) });
     api = (await r.json()) as typeof api;
@@ -18,7 +18,7 @@ export async function GET() {
   }
   const ok = api.ok === true;
   return Response.json(
-    { ok, release: web, web: { ok: true, release: web }, api: { ok, release: api.release ?? 'unknown' }, sameRelease: !!api.release && api.release.slice(0, 12) === web },
+    { ok, release: web, web: { ok: true, release: web }, api: { ok, release: api.release ?? 'unknown' }, sameRelease: !!api.release && api.release.slice(0, 12) === web, worker: api.worker ?? null },
     { status: ok ? 200 : 503, headers: { 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } },
   );
 }

@@ -24,7 +24,7 @@ interface Variation { title: string; tagline: string; descriptionMd: string; cat
 interface Job { id: string; status: string; output: { variations: Variation[]; provider: string; game?: GameResult } | null; error: string | null }
 
 const TABS: { key: Tab; label: string; icon: typeof Sparkles }[] = [
-  { key: 'design', label: 'AI Designer', icon: Sparkles },
+  { key: 'design', label: 'Plot Designer', icon: Sparkles },
   { key: 'content', label: 'Content', icon: Wand2 },
   { key: 'links', label: 'Links', icon: Link2 },
   { key: 'look', label: 'Look', icon: Palette },
@@ -106,7 +106,7 @@ function Editor() {
           <PartyPopper className="text-[var(--color-gold)] shrink-0" />
           <div>
             <div className="font-bold">{welcome === 'landmark' ? 'Your Landmark is verified and yours!' : welcome === 'claimed' ? 'Your company page is verified and yours!' : 'Welcome to your new plot!'}</div>
-            <div className="text-sm muted">Let the AI Designer dress it up, then publish it to the world.</div>
+            <div className="text-sm muted">Let the Plot Designer dress it up, then publish it to the world.</div>
           </div>
         </div>
       )}
@@ -365,7 +365,7 @@ function Designer({ plot, onApplied, credits, unlimited }: { plot: Plot; onAppli
       <div><label className="label">Website (optional, used for the button)</label><input className="input" value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="https://" /></div>
       {credits <= 0 && !unlimited ? (
         <div className="rounded-xl p-3 bg-[rgb(255_201_77/.1)] text-sm flex items-center gap-3">
-          <span className="flex-1">You’re out of AI designs this month.{!PAID_CHECKOUT && ' More arrive at the start of next month; Design Packs are coming soon.'}</span>
+          <span className="flex-1">You’re out of designs this month.{!PAID_CHECKOUT && ' More arrive at the start of next month; Design Packs are coming soon.'}</span>
           {PAID_CHECKOUT && aiDesigns && <button className="btn-gold btn-sm" onClick={async () => { const r = await post<{ checkoutUrl: string }>('/billing/credits'); window.location.href = r.checkoutUrl; }}>Get 25 more · $5</button>}
           {PAID_CHECKOUT && <Link href="/pricing" className="btn-ghost btn-sm">Go Plus</Link>}
         </div>

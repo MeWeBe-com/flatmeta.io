@@ -41,7 +41,7 @@ export default function BillingPage() {
         <div className="surface p-6 space-y-3">
           <div className="text-sm muted">Personal plan</div>
           <div className="text-2xl font-bold">{plus ? 'Plus ✦' : 'Free'}</div>
-          <p className="text-sm muted">{plus ? '30 AI designs a month, Plus frames, 10% off land and more.' : 'Upgrade for 30 AI designs a month, exclusive frames and 10% off land.'}</p>
+          <p className="text-sm muted">{plus ? `30 ${aiDesigns ? 'AI' : 'template'} designs a month, Plus frames, 10% off land and more.` : `Upgrade for 30 ${aiDesigns ? 'AI' : 'template'} designs a month, exclusive frames and 10% off land.`}</p>
           {!PAID_CHECKOUT && !plus && <ComingSoon compact text="Plus is coming soon." />}
           <div className="flex gap-2">
             {!plus && PAID_CHECKOUT && <button className="btn-primary" disabled={!!busy} onClick={() => void go('plus', () => post('/billing/checkout', { plan: 'plus', interval: 'year' }))}>{busy === 'plus' && <Spinner />} Get Plus · $48/yr</button>}
@@ -49,7 +49,7 @@ export default function BillingPage() {
           </div>
         </div>
         <div className="surface p-6 space-y-3">
-          <div className="text-sm muted">AI designs</div>
+          <div className="text-sm muted">{aiDesigns ? 'AI designs' : 'Designs'}</div>
           <div className="text-2xl font-bold">{me.credits?.unlimited ? 'Unlimited' : `${me.credits?.remaining ?? 0} left`}</div>
           <p className="text-sm muted">{me.credits ? `${me.credits.monthly} included each month · ${me.credits.bonus} bonus` : ''}</p>
           {PAID_CHECKOUT && aiDesigns ? (

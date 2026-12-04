@@ -95,7 +95,7 @@ export function PlotActions({ plot: initial }: { plot: Plot }) {
       {canEdit && (
         <div className="grid grid-cols-2 gap-2">
           <Link href={`/dashboard/plots/${plot.id}`} className="btn-gold"><Pencil size={16} /> {t('plot.edit')}</Link>
-          <Link href={`/dashboard/plots/${plot.id}?designer=1`} className="btn-ghost"><Sparkles size={16} /> AI Designer</Link>
+          <Link href={`/dashboard/plots/${plot.id}?designer=1`} className="btn-ghost"><Sparkles size={16} /> Plot Designer</Link>
           <Link href={`/dashboard/plots/${plot.id}?tab=boost`} className="btn-ghost col-span-2"><Megaphone size={16} /> Spotlight this plot</Link>
         </div>
       )}

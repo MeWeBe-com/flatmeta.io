@@ -168,6 +168,9 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
   color: var(--text);
   &:focus { border-color: var(--color-teal); box-shadow: 0 0 0 3px rgb(45 226 196 / 0.18); }
   &:is(textarea) { height: auto; padding-top: .75rem; padding-bottom: .75rem; line-height: 1.6; }
+  /* QA: a select sizes to its longest option (a long country name pushed /marketplace 8 px wide at 390 px). */
+  max-width: 100%;
+  &:is(select) { text-overflow: ellipsis; }
 }
 @utility label {
   @apply block text-xs font-semibold mb-1.5;

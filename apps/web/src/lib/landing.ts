@@ -30,7 +30,7 @@ export const FOR_PAGES: Landing[] = [
       { title: 'Your real address, on a living map', body: 'Claim the squares where your customers are. Your page glows on the map from the globe down to the street.' },
       { title: 'Hours, offers and "Open now"', body: 'Opening hours, a live open or closed marker, a featured offer and booking and contact links.' },
       { title: 'Read by AI assistants', body: 'Every page is in our sitemaps, our llms.txt and our MCP server, the way AI agents look up places.' },
-      { title: 'Ready in minutes', body: 'Describe your place and the AI Designer drafts the copy and artwork. Edit anything later.' },
+      { title: 'Ready in minutes', body: 'Describe your place and the Plot Designer drafts the copy and artwork. Edit anything later.' },
     ],
     cta: { label: 'Claim your spot free', href: '/?claim' },
     faq: [
