@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
-import { BookOpen, HelpCircle, Info, PlayCircle } from 'lucide-react';
+import { BookOpen, Globe, HelpCircle, Info, PlayCircle } from 'lucide-react';
+import { MEWEBE_NETWORK_BADGE_URL } from '@/lib/config';
 import { t } from '@/lib/i18n';
 
 /** The (?) button on the map: replay the guided tour, or read how FlatMeta works. */
@@ -55,6 +56,9 @@ export function HelpMenu({ onReplayTour, className = '' }: { onReplayTour: () =>
           <Link role="menuitem" href="/about/facts" className={item}>
             <BookOpen size={16} className="muted" /> FlatMeta facts
           </Link>
+          <a role="menuitem" href={MEWEBE_NETWORK_BADGE_URL} className={item}>
+            <Globe size={16} className="muted" /> Part of the MeWeBe network
+          </a>
         </div>
       )}
     </div>

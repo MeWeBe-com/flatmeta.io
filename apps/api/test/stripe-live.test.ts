@@ -66,6 +66,8 @@ beforeEach(() => {
 });
 
 const json = (res: { body: string }) => JSON.parse(res.body);
+/** The fake Stripe returns one session id for every checkout; orders keep it unique, so the previous order lets go. */
+const freeFakeSession = () => dbm.db.update(dbm.schema.orders).set({ stripeSessionId: null }).where(eq(dbm.schema.orders.stripeSessionId, 'cs_test_fake'));
 let n = 0;
 function webhook(type: string, object: Record<string, unknown>) {
   const payload = JSON.stringify({ id: `evt_live_${Date.now()}_${n++}`, object: 'event', type, data: { object } });
@@ -118,6 +120,15 @@ describe('checkout and portal', () => {
     expect(session.line_items[0]!.price).toBe('price_flatmeta_plus_year');
     expect(session.subscription_data.metadata).toMatchObject({ plan: 'plus', interval: 'year', userId: u.user.id });
     expect(session.customer).toMatch(/^cus_/);
+    // 0021: venture tag and the fixed seller / renewal / terms line.
+    const full = session as unknown as { metadata: Record<string, string>; custom_text: { submit: { message: string } } };
+    expect(full.metadata.venture).toBe('flatmeta');
+    expect(session.subscription_data.metadata.venture).toBe('flatmeta');
+    const line = full.custom_text.submit.message;
+    expect(line).toMatch(/^Sold by .+, which runs FlatMeta\./);
+    expect(line).toMatch(/renews automatically every year .* until you cancel/);
+    expect(line).toMatch(/\/legal\/terms\)/);
+    expect(line.length).toBeLessThanOrEqual(1200);
   });
 
   it('opens the customer portal for the same customer', async () => {
@@ -158,10 +169,42 @@ describe('checkout and portal', () => {
     expect(full.line_items[0]!.price_data.product_data.name).toBe('FlatMeta: Design pack');
     expect(full.line_items[0]!.price_data.product_data.description).toMatch(/flatmeta\.io/);
     expect(full.payment_intent_data.description).toBe('FlatMeta: Design pack');
+    // 0021: the one-off page has the seller and terms line too, says nothing renews, and carries the venture tag.
+    const more = args as unknown as { metadata: Record<string, string>; payment_intent_data: { metadata: Record<string, string> }; custom_text: { submit: { message: string } } };
+    expect(more.metadata.venture).toBe('flatmeta');
+    expect(more.payment_intent_data.metadata.venture).toBe('flatmeta');
+    expect(more.custom_text.submit.message).toMatch(/^Sold by .+, which runs FlatMeta\. This is a one-off payment\. Nothing renews\. By paying you agree to the FlatMeta Terms \(.+\/legal\/terms\) and Refund policy \(.+\/legal\/refunds\)\.$/);
+  });
+
+  it('0021: the checkout line is fixed wording: a plot or organisation name typed by a visitor never appears', async () => {
+    const u = await h.login();
+    await freeFakeSession();
+    await billing.createCheckout({ user: u.user, orgId: null, kind: 'credits', items: [{ type: 'credits', description: 'Visit https://evil.example', amountCents: 500 }], successPath: '/ok', cancelPath: '/no' });
+    const args = calls.find((c) => c.method === 'checkout.sessions.create')!.args as { custom_text: { submit: { message: string } } };
+    expect(args.custom_text.submit.message).not.toContain('evil');
+    expect(billing.checkoutTerms('subscription', 'month')).toMatch(/every month/);
   });
 });
 
 describe('webhooks', () => {
+  it('0021: ignores a Checkout or subscription tagged for another venture on the shared Stripe account', async () => {
+    const u = await h.login();
+    await freeFakeSession();
+    const order = await billing.createCheckout({ user: u.user, orgId: null, kind: 'credits', items: [{ type: 'credits', description: 'Design pack', amountCents: 500 }], successPath: '/ok', cancelPath: '/no' });
+    const other = await webhook('checkout.session.completed', { id: 'cs_other', object: 'checkout.session', mode: 'payment', payment_status: 'paid', client_reference_id: order.orderId, metadata: { orderId: order.orderId, venture: 'another-site' } })();
+    expect(other.statusCode).toBe(200);
+    const [row] = await dbm.db.select().from(dbm.schema.orders).where(eq(dbm.schema.orders.id, order.orderId));
+    expect(row!.status).toBe('pending'); // not fulfilled
+    const sub = await webhook('customer.subscription.updated', { ...subscription('sub_other_venture', { userId: u.user.id, metaPlan: 'plus', lookupKey: 'flatmeta_plus_month' }), metadata: { plan: 'plus', interval: 'month', userId: u.user.id, orgId: '', venture: 'another-site' } })();
+    expect(sub.statusCode).toBe(200);
+    expect(await dbm.db.select().from(dbm.schema.subscriptions).where(eq(dbm.schema.subscriptions.stripeSubscriptionId, 'sub_other_venture'))).toHaveLength(0);
+    // Ours (tagged, or untagged from before 0021) still works.
+    await webhook('checkout.session.completed', { id: 'cs_ours', object: 'checkout.session', mode: 'payment', payment_status: 'paid', client_reference_id: order.orderId, metadata: { orderId: order.orderId, venture: 'flatmeta' } })();
+    const [paid] = await dbm.db.select().from(dbm.schema.orders).where(eq(dbm.schema.orders.id, order.orderId));
+    expect(paid!.status).toBe('paid');
+    expect(billing.otherVenture(undefined)).toBe(false);
+  });
+
   it('rejects unsigned and tampered events', async () => {
     expect((await app.inject({ method: 'POST', url: '/v1/stripe/webhook', headers: { 'content-type': 'application/json' }, payload: '{}' })).statusCode).toBe(400);
     const payload = JSON.stringify({ id: 'evt_x', object: 'event', type: 'charge.refunded', data: { object: {} } });

@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
-import { LayoutDashboard, LogIn, LogOut, Menu, Moon, PlayCircle, Sun, X } from 'lucide-react';
+import { Globe, LayoutDashboard, LogIn, LogOut, Menu, Moon, PlayCircle, Sun, X } from 'lucide-react';
+import { MEWEBE_NETWORK_BADGE_URL } from '@/lib/config';
 import { t } from '@/lib/i18n';
 import { useSession, useTheme } from './providers';
 import { clsx } from './ui';
@@ -131,6 +132,9 @@ export function NavMenu({ onReplayTour, className = '', align = 'left' }: { onRe
                 <PlayCircle size={16} className="muted" /> {t('tour.replay')}
               </Link>
             )}
+            <a href={MEWEBE_NETWORK_BADGE_URL} className={item}>
+              <Globe size={16} className="muted" /> Part of the MeWeBe network
+            </a>
           </nav>
         </div>
       )}

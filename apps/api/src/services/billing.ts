@@ -2,7 +2,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import type Stripe from 'stripe';
 import { capturePaypalOrder, createPaypalOrder, paypalEnabled } from './paypal.js';
 import { isTestPurchase, recordTestPurchase } from './test-checkout.js';
-import { config, paidCheckout, portalConfiguration, stripeAccountName, paymentsMock, stripeTestKeyOnProduction } from '../config.js';
+import { config, paidCheckout, portalConfiguration, publicSiteUrl, stripeAccountName, paymentsMock, stripeTestKeyOnProduction } from '../config.js';
 import { db, schema } from '../db/client.js';
 import type { Order, OrderItem, User } from '../db/schema.js';
 import { HttpError, badRequest, comingSoon } from '../lib/errors.js';
@@ -96,6 +96,29 @@ export async function createCheckout(input: CheckoutInput): Promise<{ url: strin
   return { url: await stripeSessionForOrder(order!, input.user), orderId };
 }
 
+/** 0021: this site's tag in a shared Stripe account (metadata.venture on every Checkout, its payment and subscription). */
+export const stripeVenture = () => config.STRIPE_VENTURE || config.APP_NAME.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** A Stripe object tagged for ANOTHER venture on the shared account. Untagged (older) objects are still ours. */
+export function otherVenture(meta: Record<string, string> | null | undefined): boolean {
+  const v = meta?.venture;
+  return !!v && v !== stripeVenture();
+}
+
+/**
+ * 0021: the line under the Pay / Subscribe button on BOTH Checkout pages: who sells, whether it renews, and the terms.
+ * Fixed wording from config only; never anything a visitor typed (plot names, organisation names).
+ */
+export function checkoutTerms(mode: 'payment' | 'subscription', interval?: Interval): string {
+  const site = publicSiteUrl();
+  const seller = `Sold by ${config.COMPANY_NAME} (${config.COMPANY_COUNTRY}), which runs ${config.APP_NAME}.`;
+  const renewal =
+    mode === 'subscription'
+      ? `Your plan renews automatically every ${interval === 'year' ? 'year' : 'month'} at the same price until you cancel. Cancel any time in Billing; it ends at the end of the period you paid for.`
+      : 'This is a one-off payment. Nothing renews.';
+  return `${seller} ${renewal} By paying you agree to the ${config.APP_NAME} Terms (${site}/legal/terms) and Refund policy (${site}/legal/refunds).`;
+}
+
 /** The Stripe Checkout Session for a pending one-time order (from createCheckout, or the /pay chooser). */
 export async function stripeSessionForOrder(order: Order, user: User): Promise<string> {
   const orderId = order.id;
@@ -105,8 +128,9 @@ export async function stripeSessionForOrder(order: Order, user: User): Promise<s
     mode: 'payment',
     customer: await customerFor(user, input.orgId),
     client_reference_id: orderId,
-    metadata: { orderId, kind: input.kind },
-    payment_intent_data: { metadata: { orderId, kind: input.kind }, description: `${config.APP_NAME}: ${input.items.map((i) => i.description).join(', ')}`.slice(0, 200) },
+    custom_text: { submit: { message: checkoutTerms('payment') } },
+    metadata: { orderId, kind: input.kind, venture: stripeVenture() },
+    payment_intent_data: { metadata: { orderId, kind: input.kind, venture: stripeVenture() }, description: `${config.APP_NAME}: ${input.items.map((i) => i.description).join(', ')}`.slice(0, 200) },
     line_items: input.items.map((i) => ({
       quantity: i.quantity ?? 1,
       // Stripe shows only the account name (MeWeBe Limited): the product name carries the brand so the payment page and
@@ -217,7 +241,7 @@ export async function createSubscriptionCheckout(user: User, plan: PlanName, int
   }
   const price = await resolvePrice(plan, interval);
   if (!price) throw new HttpError(503, 'plan_unavailable', `The ${plan} plan is not configured yet (missing Stripe price).`);
-  const meta = { plan, interval, userId: user.id, orgId: orgId ?? '', source: opts.source ?? 'pricing' };
+  const meta = { plan, interval, userId: user.id, orgId: orgId ?? '', source: opts.source ?? 'pricing', venture: stripeVenture() };
   const s = await stripe();
   const session = await s.checkout.sessions.create({
     mode: 'subscription',
@@ -225,6 +249,7 @@ export async function createSubscriptionCheckout(user: User, plan: PlanName, int
     line_items: [{ price, quantity: 1 }],
     metadata: meta,
     subscription_data: { metadata: meta },
+    custom_text: { submit: { message: checkoutTerms('subscription', interval) } },
     allow_promotion_codes: true,
     automatic_tax: { enabled: config.STRIPE_AUTOMATIC_TAX },
     success_url: web(successPath),
@@ -459,6 +484,12 @@ export function subscriptionFromStripe(sub: Stripe.Subscription) {
 export async function handleStripeEvent(event: Stripe.Event) {
   const inserted = await db.insert(schema.stripeEvents).values({ id: event.id, type: event.type }).onConflictDoNothing().returning();
   if (!inserted.length) return { duplicate: true };
+  // 0021: venture isolation on the shared Stripe account: an object tagged for another site is not ours to fulfil.
+  const obj = event.data.object as { metadata?: Record<string, string> | null; parent?: { subscription_details?: { metadata?: Record<string, string> | null } | null } | null };
+  if (otherVenture(obj.metadata) || otherVenture(obj.parent?.subscription_details?.metadata)) {
+    logger.info({ type: event.type, venture: obj.metadata?.venture ?? obj.parent?.subscription_details?.metadata?.venture }, 'stripe event for another venture: ignored');
+    return { duplicate: false, ignored: 'venture' as const };
+  }
   switch (event.type) {
     case 'checkout.session.completed':
     case 'checkout.session.async_payment_succeeded': {

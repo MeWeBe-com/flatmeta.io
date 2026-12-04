@@ -3,7 +3,7 @@ import type Stripe from 'stripe';
 import { config, publicSiteUrl, stripeMode } from '../config.js';
 import { logger } from '../lib/logger.js';
 import { key, redis } from '../lib/redis.js';
-import { stripe } from './billing.js';
+import { stripe, stripeVenture } from './billing.js';
 
 /**
  * A hidden live test purchase (1 USD) the owner can make once to prove live payments end to end, then refund from
@@ -51,14 +51,14 @@ export function testCheckoutTokenOk(token: string): boolean {
 }
 
 // On the Checkout Session AND the PaymentIntent (payment_intent_data.metadata), so either shows it in Stripe.
-const META = { test_purchase: 'true', venture: 'flatmeta', kind: 'live_test' } as const;
+const META = () => ({ test_purchase: 'true', venture: stripeVenture(), kind: 'live_test' });
 
 export async function createTestCheckout(): Promise<string> {
   const page = `${publicSiteUrl()}${testCheckoutPath()}`;
   const session = await (await stripe()).checkout.sessions.create({
     mode: 'payment',
-    metadata: { ...META },
-    payment_intent_data: { metadata: { ...META }, description: `${config.APP_NAME} live test purchase (refundable)` },
+    metadata: META(),
+    payment_intent_data: { metadata: META(), description: `${config.APP_NAME} live test purchase (refundable)` },
     line_items: [
       {
         quantity: 1,

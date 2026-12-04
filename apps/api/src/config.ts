@@ -131,6 +131,9 @@ const schema = z.object({
   // Legal pages and emails.
   COMPANY_NAME: z.string().default('MeWeBe'),
   COMPANY_COUNTRY: z.string().default('United Kingdom'),
+  // 0021: the Stripe account is shared by MeWeBe's sites; every Checkout we create carries metadata.venture=<this>, and
+  // the webhook ignores objects tagged for another venture. Empty = APP_NAME in lower case (flatmeta).
+  STRIPE_VENTURE: z.string().default(''),
   CONTACT_EMAIL: z.string().default(''),
   // GL3b: what claiming a reserved company plot costs. 0 = free: verified staff get the page at once and are offered
   // Business. Set to 99000 for the one-time Landmark ($990, includes 3 months of Brand).
