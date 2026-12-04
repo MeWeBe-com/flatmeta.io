@@ -26,9 +26,10 @@ export function MapAttribution() {
   return (
     <div ref={root} className="relative flex items-center gap-2">
       {/* 0021 follow-up: the MeWeBe network link stays on screen after the map has drawn (it used to show only while
-          loading, then sat behind the credits button). Hidden on short landscape screens, where the menus carry it. */}
+          loading, then sat behind the credits button). On phones and short landscape screens the site and Help menus carry it,
+          so the narrow control column never grows off screen. */}
       <a
-        className="glass rounded-full h-11 px-3 flex items-center text-xs muted hover:text-[var(--text)] whitespace-nowrap fm-hide-short"
+        className="glass rounded-full h-11 px-3 hidden sm:flex items-center text-xs muted hover:text-[var(--text)] whitespace-nowrap fm-hide-short"
         href={MEWEBE_NETWORK_BADGE_URL}
         data-testid="mewebe-network-corner"
       >

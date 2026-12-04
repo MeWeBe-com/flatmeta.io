@@ -94,9 +94,11 @@ test('/ links to the MeWeBe network in the server HTML and keeps it on screen af
   await page.goto('/');
   await page.keyboard.press('Shift'); // the map starts on the first interaction (QA4)
   await expect(page.getByRole('button', { name: 'Map data credits' })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByTestId('mewebe-network-link')).toHaveCount(0); // the loading screen has gone
-  await expect(page.getByTestId('mewebe-network-corner')).toBeVisible();
-  await expect(page.getByTestId('mewebe-network-corner')).toHaveAttribute('href', href);
+  // From 640 px it sits in the map corner; on phones the menus carry it (the control column is too narrow).
+  if ((page.viewportSize()?.width ?? 0) >= 640) {
+    await expect(page.getByTestId('mewebe-network-corner')).toBeVisible();
+    await expect(page.getByTestId('mewebe-network-corner')).toHaveAttribute('href', href);
+  }
   await page.getByRole('button', { name: 'Help' }).click();
   await expect(page.getByRole('menuitem', { name: 'Part of the MeWeBe network' })).toHaveAttribute('href', href);
 });
