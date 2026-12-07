@@ -172,7 +172,8 @@ export function ClaimPanel({
       ref={sheetRef}
       data-claim-panel
       className="absolute z-30 inset-x-3 bottom-3 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-[460px] glass rounded-3xl p-4 animate-rise overflow-y-auto overscroll-contain"
-      style={{ bottom: `calc(0.75rem + ${vv.inset}px)`, maxHeight: vv.height ? `${Math.max(160, vv.height - 88)}px` : undefined }}
+      // --fm-consent-h: height of the cookie notice while it is open (cookie-notice.tsx), so the sheet's buttons stay above it.
+      style={{ bottom: `calc(0.75rem + ${vv.inset}px + var(--fm-consent-h, 0px))`, maxHeight: vv.height ? `max(160px, calc(${vv.height - 88}px - var(--fm-consent-h, 0px)))` : undefined }}
       role="dialog"
       aria-label={t('claim.title')}
     >

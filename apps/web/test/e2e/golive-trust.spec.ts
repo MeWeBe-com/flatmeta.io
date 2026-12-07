@@ -102,3 +102,19 @@ test('/ links to the MeWeBe network in the server HTML and keeps it on screen af
   await page.getByRole('button', { name: 'Help' }).click();
   await expect(page.getByRole('menuitem', { name: 'Part of the MeWeBe network' })).toHaveAttribute('href', href);
 });
+
+test('/ shows the UK trading disclosure with the map credits (0023)', async ({ page, request }) => {
+  // The full-screen map page has no site footer; the disclosure is in the server HTML and opens with the ⓘ credits button.
+  const html = await (await request.get('/')).text();
+  expect(html).toContain('Company No. 13864849');
+  await page.goto('/');
+  await page.keyboard.press('Shift'); // the map starts on the first interaction (QA4)
+  const credits = page.getByRole('button', { name: 'Map data credits' });
+  await expect(credits).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('uk-trading-disclosure')).toBeHidden();
+  await credits.click();
+  await expect(page.getByTestId('uk-trading-disclosure')).toBeVisible();
+  await expect(page.getByTestId('uk-trading-disclosure')).toContainText('MeWeBe Limited');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('uk-trading-disclosure')).toBeHidden();
+});

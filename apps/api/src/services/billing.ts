@@ -116,7 +116,9 @@ export function checkoutTerms(mode: 'payment' | 'subscription', interval?: Inter
     mode === 'subscription'
       ? `Your plan renews automatically every ${interval === 'year' ? 'year' : 'month'} at the same price until you cancel. Cancel any time in Billing; it ends at the end of the period you paid for.`
       : 'This is a one-off payment. Nothing renews.';
-  return `${seller} ${renewal} By paying you agree to the ${config.APP_NAME} Terms (${site}/legal/terms) and Refund policy (${site}/legal/refunds).`;
+  // VAT-WORDING.md (7 Dec 2026): the standard sentence while MeWeBe Limited is not VAT-registered.
+  const vat = 'The price shown is the price you pay. MeWeBe Limited is not registered for VAT, so no VAT is added.';
+  return `${seller} ${vat} ${renewal} By paying you agree to the ${config.APP_NAME} Terms (${site}/legal/terms) and Refund policy (${site}/legal/refunds).`;
 }
 
 /** The Stripe Checkout Session for a pending one-time order (from createCheckout, or the /pay chooser). */

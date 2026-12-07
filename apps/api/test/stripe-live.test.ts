@@ -129,6 +129,10 @@ describe('checkout and portal', () => {
     expect(line).toMatch(/renews automatically every year .* until you cancel/);
     expect(line).toMatch(/\/legal\/terms\)/);
     expect(line.length).toBeLessThanOrEqual(1200);
+    // VAT-WORDING.md: MeWeBe Limited is not VAT-registered; the standard sentence, and Stripe adds no tax.
+    expect(line).toContain('The price shown is the price you pay. MeWeBe Limited is not registered for VAT, so no VAT is added.');
+    expect(line).not.toMatch(/plus VAT|excl\.? VAT|excluding VAT|before tax/i);
+    expect((session as unknown as { automatic_tax: { enabled: boolean } }).automatic_tax.enabled).toBe(false);
   });
 
   it('opens the customer portal for the same customer', async () => {
@@ -173,7 +177,7 @@ describe('checkout and portal', () => {
     const more = args as unknown as { metadata: Record<string, string>; payment_intent_data: { metadata: Record<string, string> }; custom_text: { submit: { message: string } } };
     expect(more.metadata.venture).toBe('flatmeta');
     expect(more.payment_intent_data.metadata.venture).toBe('flatmeta');
-    expect(more.custom_text.submit.message).toMatch(/^Sold by .+, which runs FlatMeta\. This is a one-off payment\. Nothing renews\. By paying you agree to the FlatMeta Terms \(.+\/legal\/terms\) and Refund policy \(.+\/legal\/refunds\)\.$/);
+    expect(more.custom_text.submit.message).toMatch(/^Sold by .+, which runs FlatMeta\. The price shown is the price you pay\. MeWeBe Limited is not registered for VAT, so no VAT is added\. This is a one-off payment\. Nothing renews\. By paying you agree to the FlatMeta Terms \(.+\/legal\/terms\) and Refund policy \(.+\/legal\/refunds\)\.$/);
   });
 
   it('0021: the checkout line is fixed wording: a plot or organisation name typed by a visitor never appears', async () => {

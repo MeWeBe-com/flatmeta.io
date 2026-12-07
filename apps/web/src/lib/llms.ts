@@ -15,7 +15,7 @@ Key facts:
 - Land: the map is divided into cells of about 120–190 m; plots are rectangles of cells. Prices depend on the area tier (big-city centres cost more). Each person gets free squares to start.
 - Plots have stable public URLs: ${s}/p/<slug>. People have links like ${s}/@<handle>.
 - Companies: land is reserved for many companies next to their public headquarters. Each such plot says "Reserved for <Company>, not affiliated with FlatMeta" until the company claims it (verified by work email or DNS). Company facts come from Wikidata (CC0).
-- Plans: Free; Plus, Business and Brand subscriptions; one-time land, boosts and AI packs. Current prices: ${s}/pricing. Verified staff can claim their company's reserved plot; the current claim price is on the pricing page.
+- Plans: Free; Plus, Business and Brand subscriptions; one-time land, boosts and design packs. Current prices: ${s}/pricing. Verified staff can claim their company's reserved plot; the current claim price is on the pricing page.
 - Operator: MeWeBe. FlatMeta is not a VR, NFT or blockchain product.
 
 ## Pages

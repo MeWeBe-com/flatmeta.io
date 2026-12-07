@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GA_ID, PLAUSIBLE_DOMAIN } from '@/lib/config';
 
 const KEY = 'fm-cookie-notice';
@@ -94,6 +94,26 @@ export function CookieNotice() {
     }
     if (PLAUSIBLE_DOMAIN && !read(KEY)) setMode('inform');
   }, []);
+  // While the notice is on screen it publishes its height (plus its 12 px bottom gap) as --fm-consent-h on <html>, so
+  // bottom-anchored map UI (the map control bar with "Claim land", the claim sheet with "Zoom to cell level") can sit
+  // above it instead of behind it. On a 390x844 phone the notice is ~130 px tall and covered both buttons.
+  const boxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = document.documentElement;
+    const el = boxRef.current;
+    if (mode === 'hidden' || !el) {
+      root.style.removeProperty('--fm-consent-h');
+      return;
+    }
+    const set = () => root.style.setProperty('--fm-consent-h', `${Math.ceil(el.getBoundingClientRect().height) + 12}px`);
+    set();
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(set);
+    ro?.observe(el);
+    return () => {
+      ro?.disconnect();
+      root.style.removeProperty('--fm-consent-h');
+    };
+  }, [mode]);
   if (mode === 'hidden') return null;
   if (mode === 'inform') {
     const ok = () => {
@@ -101,7 +121,7 @@ export function CookieNotice() {
       setMode('hidden');
     };
     return (
-      <div role="region" aria-label="Cookie notice" className="fixed z-[60] left-3 right-3 bottom-3 sm:right-auto sm:max-w-sm glass rounded-2xl p-3 text-xs flex items-center gap-3 animate-rise">
+      <div ref={boxRef} role="region" aria-label="Cookie notice" className="fixed z-[60] left-3 right-3 bottom-3 sm:right-auto sm:max-w-sm glass rounded-2xl p-3 text-xs flex items-center gap-3 animate-rise">
         <p className="flex-1">
           We use one essential cookie to keep you signed in, and cookie-free, privacy-friendly analytics. No ads, no tracking.{' '}
           <Link href="/legal/privacy" className="underline">Privacy</Link>
@@ -118,7 +138,7 @@ export function CookieNotice() {
     setMode('hidden');
   };
   return (
-    <div role="region" aria-label="Cookie choice" className="fixed z-[60] left-3 right-3 bottom-3 sm:right-auto sm:max-w-sm glass rounded-2xl p-3 text-xs space-y-2 animate-rise fm-short-cookie">
+    <div ref={boxRef} role="region" aria-label="Cookie choice" className="fixed z-[60] left-3 right-3 bottom-3 sm:right-auto sm:max-w-sm glass rounded-2xl p-3 text-xs space-y-2 animate-rise fm-short-cookie">
       <p>
         We use one essential cookie to keep you signed in. With your permission we also use Google Analytics cookies to
         count visits and see which pages help. No advertising cookies.{' '}

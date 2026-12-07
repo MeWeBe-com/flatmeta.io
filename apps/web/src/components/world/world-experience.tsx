@@ -601,6 +601,9 @@ export function WorldExperience({ stats }: { stats: { plots: number; showcase: n
       <div
         className="absolute z-20 inset-x-0 bottom-0 px-3 pb-[calc(env(safe-area-inset-bottom)+12px)] pl-[calc(env(safe-area-inset-left)+12px)] pr-[calc(env(safe-area-inset-right)+12px)] pointer-events-none flex flex-col gap-2 sm:flex-row sm:items-end [@media(max-height:500px)]:flex-row [@media(max-height:500px)]:items-end"
         data-testid="map-controls"
+        // While the cookie notice is open, lift the whole bar above it (--fm-consent-h is set by cookie-notice.tsx),
+        // so "Claim land" is not hidden behind the notice on phones.
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 12px + var(--fm-consent-h, 0px))' }}
       >
         <div className="flex items-end justify-between gap-2 sm:contents [@media(max-height:500px)]:contents">
           {/* Left: zoom (hidden in walk mode on touch screens: pinch zooms), locate, help, the joystick in walk mode. */}

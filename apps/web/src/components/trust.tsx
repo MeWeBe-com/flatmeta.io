@@ -121,6 +121,9 @@ export function Faq({ claimFree }: { claimFree: boolean }) {
   );
 }
 
+/** VAT-WORDING.md: keep identical on every MeWeBe site, so a later VAT registration is one find-and-replace. */
+export const VAT_NOTE = 'The price shown is the price you pay. MeWeBe Limited is not registered for VAT, so no VAT is added.';
+
 export function PaymentTrust() {
   return (
     <section aria-label="Payments and support" className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm muted" data-testid="payment-trust">
@@ -139,6 +142,8 @@ export function PaymentTrust() {
         <Mail size={16} className="text-[var(--color-teal)]" /> Questions?{' '}
         <EmailText text={CONTACT_EMAIL} link />
       </span>
+      {/* VAT-WORDING.md (7 Dec 2026): the standard sentence on every MeWeBe site while MeWeBe Limited is not VAT-registered. */}
+      <p className="w-full text-center text-xs" data-testid="vat-note">{VAT_NOTE}</p>
     </section>
   );
 }

@@ -97,7 +97,7 @@ export default function ShowcaseAdmin() {
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold">Showcase manager</h1>
-        <p className="muted text-sm mt-1">Sample plots for well-known organisations. Brand name only, original art, always labelled “Showcase · Unclaimed”. {total} plots.</p>
+        <p className="muted text-sm mt-1">Sample plots for well-known organisations. Brand name and a small logo badge, original art, always labelled “Showcase · Unclaimed”. {total} plots.</p>
       </div>
 
       <section className="surface p-5 space-y-3">
