@@ -481,15 +481,34 @@ export function subscriptionFromStripe(sub: Stripe.Subscription) {
 }
 
 /** Handles one verified Stripe event (idempotent by event id). */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Why a Stripe event is not FlatMeta's, or null when it is ours to process. Checked before any database call.
+ * 7 Dec 2026 (Aku): the Stripe account is shared by MeWeBe's sites; checkout.session.expired events from other
+ * products (no venture tag, an order id that is not a UUID) failed the Postgres uuid cast (22P02) and answered 500
+ * 499 times, which risks Stripe disabling the endpoint. Every FlatMeta Checkout since 0021 carries venture=flatmeta.
+ */
+export function foreignStripeEvent(event: Stripe.Event): 'venture' | 'order_id' | null {
+  const obj = event.data.object as { metadata?: Record<string, string> | null; client_reference_id?: string | null; parent?: { subscription_details?: { metadata?: Record<string, string> | null } | null } | null };
+  // 0021: an object tagged for another site is never ours.
+  if (otherVenture(obj.metadata) || otherVenture(obj.parent?.subscription_details?.metadata)) return 'venture';
+  if (event.type.startsWith('checkout.session.')) {
+    if (obj.metadata?.venture !== stripeVenture()) return 'venture';
+    const orderId = obj.metadata?.orderId ?? obj.client_reference_id;
+    if (orderId && !UUID_RE.test(orderId)) return 'order_id';
+  }
+  return null;
+}
+
 export async function handleStripeEvent(event: Stripe.Event) {
+  const foreign = foreignStripeEvent(event);
+  if (foreign) {
+    logger.info({ id: event.id, type: event.type, reason: foreign }, 'stripe event not for FlatMeta: ignored (200)');
+    return { duplicate: false, ignored: foreign };
+  }
   const inserted = await db.insert(schema.stripeEvents).values({ id: event.id, type: event.type }).onConflictDoNothing().returning();
   if (!inserted.length) return { duplicate: true };
-  // 0021: venture isolation on the shared Stripe account: an object tagged for another site is not ours to fulfil.
-  const obj = event.data.object as { metadata?: Record<string, string> | null; parent?: { subscription_details?: { metadata?: Record<string, string> | null } | null } | null };
-  if (otherVenture(obj.metadata) || otherVenture(obj.parent?.subscription_details?.metadata)) {
-    logger.info({ type: event.type, venture: obj.metadata?.venture ?? obj.parent?.subscription_details?.metadata?.venture }, 'stripe event for another venture: ignored');
-    return { duplicate: false, ignored: 'venture' as const };
-  }
   switch (event.type) {
     case 'checkout.session.completed':
     case 'checkout.session.async_payment_succeeded': {

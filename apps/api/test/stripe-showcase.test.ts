@@ -45,7 +45,7 @@ describe('Stripe webhook', () => {
       id: 'evt_test_1',
       object: 'event',
       type: 'checkout.session.completed',
-      data: { object: { id: 'cs_test_1', object: 'checkout.session', mode: 'payment', payment_status: 'paid', metadata: { orderId: order!.id, kind: 'land' }, client_reference_id: order!.id, payment_intent: 'pi_test_1' } },
+      data: { object: { id: 'cs_test_1', object: 'checkout.session', mode: 'payment', payment_status: 'paid', metadata: { orderId: order!.id, kind: 'land', venture: 'flatmeta' }, client_reference_id: order!.id, payment_intent: 'pi_test_1' } },
     };
     const { payload, header } = signed(event);
     const send = () => app.inject({ method: 'POST', url: '/v1/stripe/webhook', headers: { 'content-type': 'application/json', 'stripe-signature': header }, payload });

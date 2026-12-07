@@ -198,11 +198,34 @@ describe('webhooks', () => {
     const sub = await webhook('customer.subscription.updated', { ...subscription('sub_other_venture', { userId: u.user.id, metaPlan: 'plus', lookupKey: 'flatmeta_plus_month' }), metadata: { plan: 'plus', interval: 'month', userId: u.user.id, orgId: '', venture: 'another-site' } })();
     expect(sub.statusCode).toBe(200);
     expect(await dbm.db.select().from(dbm.schema.subscriptions).where(eq(dbm.schema.subscriptions.stripeSubscriptionId, 'sub_other_venture'))).toHaveLength(0);
-    // Ours (tagged, or untagged from before 0021) still works.
+    // Ours (tagged venture=flatmeta, as every FlatMeta Checkout is since 0021) still works.
     await webhook('checkout.session.completed', { id: 'cs_ours', object: 'checkout.session', mode: 'payment', payment_status: 'paid', client_reference_id: order.orderId, metadata: { orderId: order.orderId, venture: 'flatmeta' } })();
     const [paid] = await dbm.db.select().from(dbm.schema.orders).where(eq(dbm.schema.orders.id, order.orderId));
     expect(paid!.status).toBe('paid');
     expect(billing.otherVenture(undefined)).toBe(false);
+  });
+
+  it('7 Dec: foreign checkout.session.expired (no venture, non-UUID order id) answers 200 without touching the database', async () => {
+    const before = await dbm.db.select().from(dbm.schema.stripeEvents);
+    // The shape Stripe sent 499 times: another MeWeBe product's session, its own order id, no venture tag.
+    const foreign = await webhook('checkout.session.expired', { id: 'cs_foreign_expired', object: 'checkout.session', mode: 'payment', payment_status: 'unpaid', client_reference_id: 'ORD-20261202-0042', metadata: { orderId: 'ORD-20261202-0042' } })();
+    expect(foreign.statusCode).toBe(200);
+    expect(foreign.json()).toMatchObject({ received: true, ignored: 'venture' });
+    const noMeta = await webhook('checkout.session.expired', { id: 'cs_foreign_bare', object: 'checkout.session', mode: 'payment', client_reference_id: 'abc123', metadata: null })();
+    expect(noMeta.statusCode).toBe(200);
+    // Tagged as ours but with a malformed order id: still 200, never a uuid cast error.
+    const badId = await webhook('checkout.session.expired', { id: 'cs_bad_id', object: 'checkout.session', mode: 'payment', client_reference_id: 'not-a-uuid', metadata: { orderId: 'not-a-uuid', venture: 'flatmeta' } })();
+    expect(badId.statusCode).toBe(200);
+    expect(badId.json()).toMatchObject({ ignored: 'order_id' });
+    expect(await dbm.db.select().from(dbm.schema.stripeEvents)).toHaveLength(before.length); // no DB write at all
+    // Our own expiry still expires the order.
+    const u = await h.login();
+    await freeFakeSession();
+    const order = await billing.createCheckout({ user: u.user, orgId: null, kind: 'credits', items: [{ type: 'credits', description: 'Design pack', amountCents: 500 }], successPath: '/ok', cancelPath: '/no' });
+    const ours = await webhook('checkout.session.expired', { id: 'cs_ours_expired', object: 'checkout.session', mode: 'payment', client_reference_id: order.orderId, metadata: { orderId: order.orderId, venture: 'flatmeta' } })();
+    expect(ours.statusCode).toBe(200);
+    const [row] = await dbm.db.select().from(dbm.schema.orders).where(eq(dbm.schema.orders.id, order.orderId));
+    expect(row!.status).toBe('expired');
   });
 
   it('rejects unsigned and tampered events', async () => {
@@ -258,7 +281,7 @@ describe('webhooks', () => {
     const u = await h.login();
     const id = `sub_retry_${Date.now()}`;
     subs.set(id, subscription(id, { userId: u.user.id, metaPlan: 'plus', lookupKey: 'flatmeta_plus_month' }));
-    const send = webhook('checkout.session.completed', { id: 'cs_sub', object: 'checkout.session', mode: 'subscription', subscription: id, metadata: {} });
+    const send = webhook('checkout.session.completed', { id: 'cs_sub', object: 'checkout.session', mode: 'subscription', subscription: id, metadata: { venture: 'flatmeta' } });
     failNextRetrieve = true;
     expect((await send()).statusCode).toBe(500);
     const retry = await send(); // Stripe retries the same event

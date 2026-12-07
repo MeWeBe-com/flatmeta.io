@@ -102,9 +102,9 @@ describe('hidden live test checkout', () => {
 
   it('the webhook records the paid test purchase and its refund, and fulfils nothing', async () => {
     const before = await counts();
-    const session = { id: 'cs_live_fake', object: 'checkout.session', mode: 'payment', payment_status: 'paid', payment_intent: 'pi_test_purchase', amount_total: 100, metadata: { test_purchase: 'true', kind: 'live_test' } };
+    const session = { id: 'cs_live_fake', object: 'checkout.session', mode: 'payment', payment_status: 'paid', payment_intent: 'pi_test_purchase', amount_total: 100, metadata: { test_purchase: 'true', venture: 'flatmeta', kind: 'live_test' } };
     expect((await webhook('checkout.session.completed', session)).statusCode).toBe(200);
-    const refund = { id: 'ch_test_purchase', object: 'charge', payment_intent: 'pi_test_purchase', amount_refunded: 100, refunded: true, metadata: { test_purchase: 'true', kind: 'live_test' } };
+    const refund = { id: 'ch_test_purchase', object: 'charge', payment_intent: 'pi_test_purchase', amount_refunded: 100, refunded: true, metadata: { test_purchase: 'true', venture: 'flatmeta', kind: 'live_test' } };
     expect((await webhook('charge.refunded', refund)).statusCode).toBe(200);
     expect((await webhook('checkout.session.expired', { ...session, id: 'cs_live_other', payment_status: 'unpaid' })).statusCode).toBe(200);
     expect(await counts()).toEqual(before); // no order, subscription, plot or credits
