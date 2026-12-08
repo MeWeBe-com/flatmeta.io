@@ -229,6 +229,7 @@ export async function companyDigest(now = new Date()) {
     claims: claims.map((c) => `Claim (${c.status}): ${site}/p/${c.slug}`),
     removals: removals.map((r) => `Removal request: ${site}/p/${r.slug}`),
   };
+  // Every figure zero: no email (test: company-register.test.ts, 'not sent on a day with nothing to report').
   if (!lines.added.length && !lines.claims.length && !lines.removals.length) return { sent: 0, ...counts(lines) };
   const sent = await emailAdmins(templates.adminCompanyDigest(start.toISOString().slice(0, 10), lines));
   return { sent, ...counts(lines) };

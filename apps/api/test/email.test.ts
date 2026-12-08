@@ -10,7 +10,7 @@ import { closeRedis } from '../src/lib/redis.js';
 import { logger } from '../src/lib/logger.js';
 import { outbox, sendEmail, setResendClient, suppress, templates } from '../src/email/index.js';
 import { closeEmailQueue, enqueueEmail, processEmailJob, queueEnabled } from '../src/email/queue.js';
-import { digestEmail } from '../src/services/weekly-digest.js';
+import { digestEmail, weekHasActivity } from '../src/services/weekly-digest.js';
 import { EmailRetryableError, type ResendLike } from '../src/email/transport.js';
 import type { App } from '../src/app.js';
 import { freeRect, getApp, login } from './helpers.js';
@@ -128,6 +128,19 @@ describe('sending with Resend (mocked client)', () => {
     expect(`${e.subject}${e.text}${e.html}`).not.toContain('evil');
     expect(e.text).toContain('Plot 1');
     expect(e.text).toContain(`${config.APP_URL}/p/my-plot`);
+    // 8 Dec: names the workspace and has one next action (the share button), no second "edit" link.
+    expect(e.subject).toBe('FlatMeta @owner1: 3 visitors, 1 new like this week');
+    expect(e.html).toContain('Your week on FlatMeta @owner1');
+    expect(e.text).not.toContain('/dashboard');
+    expect(e.html.match(/display:inline-block;background/g)).toHaveLength(1);
+  });
+
+  it('weekly digest: weekHasActivity is false only when every figure is zero', () => {
+    const p = (v: number, l: number, s: number) => ({ title: '', slug: 'x', visitors: v, likes: l, signatures: s });
+    expect(weekHasActivity([p(0, 0, 0), p(0, 0, 0)])).toBe(false);
+    expect(weekHasActivity([])).toBe(false);
+    expect(weekHasActivity([p(0, 0, 0), p(0, 0, 1)])).toBe(true);
+    expect(weekHasActivity([p(1, 0, 0)])).toBe(true);
   });
 
   it('payment failed: a clear "update your card" email naming the plan', () => {

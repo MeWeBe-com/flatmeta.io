@@ -81,12 +81,43 @@ describe('referrals (G11)', () => {
 });
 
 describe('weekly owner email (G11)', () => {
+  it('8 Dec: is never sent when every figure is zero; a week with activity names the account and gives one next action', async () => {
+    const owner = await login();
+    const plot = json(await app.inject({ method: 'POST', url: '/v1/plots/claim', headers: owner.headers, payload: { rect: freeRect() } })).plot;
+    await app.inject({ method: 'POST', url: `/v1/plots/${plot.id}/publish`, headers: owner.headers });
+    // An old like (all-time total 1) but nothing in the last seven days: every weekly figure is zero.
+    const oldFan = await login();
+    await db.insert(schema.plotLikes).values({ plotId: plot.id, userId: oldFan.user.id, createdAt: new Date(Date.now() - 30 * 86400_000) });
+    await db.update(schema.plots).set({ likesCount: 1 }).where(eq(schema.plots.id, plot.id));
+    const before = outbox.length;
+    const quiet = await sendWeeklyDigests({ userIds: [owner.user.id] });
+    expect(quiet).toMatchObject({ sent: 0, skippedEmpty: 1 });
+    expect(outbox.slice(before).filter((m) => m.to === owner.user.email && m.type === 'weekly_digest')).toHaveLength(0);
+
+    // The next week has a guestbook signature: one email, with the weekly figures only.
+    const fan = await login();
+    const nextWeek = new Date(Date.now() + 7 * 86400_000 - 60_000);
+    await db.insert(schema.guestbookEntries).values({ plotId: plot.id, userId: fan.user.id, body: 'Lovely spot!', createdAt: new Date(nextWeek.getTime() - 86400_000) });
+    expect((await sendWeeklyDigests({ userIds: [owner.user.id], now: nextWeek })).sent).toBe(1);
+    const mail = outbox.slice(before).find((m) => m.to === owner.user.email && m.type === 'weekly_digest')!;
+    const handle = (await db.select({ u: schema.users.username }).from(schema.users).where(eq(schema.users.id, owner.user.id)))[0]!.u;
+    expect(mail.subject).toBe(`FlatMeta @${handle}: 1 guestbook signature this week`);
+    expect(mail.text).toContain(`your FlatMeta account @${handle}`);
+    expect(mail.subject).not.toMatch(/like/); // the old like is not this week's
+    expect(mail.text).toContain('0 likes, 1 guestbook signature');
+    expect(mail.text.match(/https?:\/\/\S+\/(@|dashboard)\S*/g)).toEqual([expect.stringContaining(`/@${handle}`)]); // one next action
+    expect(mail.text).toContain('Next step: share your land');
+  });
+
+
   it('sends once a week to owners of published land, with one-click unsubscribe that works', async () => {
     const owner = await login();
     const plot = json(await app.inject({ method: 'POST', url: '/v1/plots/claim', headers: owner.headers, payload: { rect: freeRect() } })).plot;
     await app.inject({ method: 'POST', url: `/v1/plots/${plot.id}/publish`, headers: owner.headers });
+    const fan = await login();
+    await db.insert(schema.plotLikes).values({ plotId: plot.id, userId: fan.user.id }); // a like this week: not an empty week
     const before = outbox.length;
-    expect((await sendWeeklyDigests({ userIds: [owner.user.id] })).sent).toBe(1);
+    expect(await sendWeeklyDigests({ userIds: [owner.user.id] })).toMatchObject({ sent: 1 });
     const mail = outbox.slice(before).find((m) => m.type === 'weekly_digest');
     expect(mail?.to).toBe(owner.user.email);
     expect(mail?.text).not.toContain(plot.title); // fixed wording: no typed titles (3 Dec 2026 email audit)
@@ -106,6 +137,8 @@ describe('weekly owner email (G11)', () => {
     expect((await sendWeeklyDigests({ userIds: [owner.user.id], now: nextWeek })).sent).toBe(0);
     // Settings can turn it back on.
     expect(json(await app.inject({ method: 'PATCH', url: '/v1/me', headers: owner.headers, payload: { weeklyEmail: true } })).user.weeklyEmail).toBe(true);
+    const fan2 = await login();
+    await db.insert(schema.plotLikes).values({ plotId: plot.id, userId: fan2.user.id, createdAt: new Date(nextWeek.getTime() - 86400_000) }); // that week has a like
     expect((await sendWeeklyDigests({ userIds: [owner.user.id], now: nextWeek })).sent).toBe(1);
   });
 });

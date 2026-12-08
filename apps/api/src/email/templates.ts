@@ -201,8 +201,8 @@ export const templates = {
     }),
 
   adminCompanyDigest: (day: string, lines: { added: string[]; claims: string[]; removals: string[] }) =>
-    render('admin_company_digest', `[Admin] Company land ${day}: ${lines.added.length} added, ${lines.claims.length} claims, ${lines.removals.length} removal requests`, {
-      title: `Company land on ${day}`,
+    render('admin_company_digest', `[${config.APP_NAME} admin] Company land ${day}: ${lines.added.length} added, ${lines.claims.length} claims, ${lines.removals.length} removal requests`, {
+      title: `${config.APP_NAME}: company land on ${day}`,
       paragraphs: [
         `New company plots (${lines.added.length}):\n${lines.added.slice(0, 60).join('\n') || 'none'}${lines.added.length > 60 ? `\n… and ${lines.added.length - 60} more` : ''}`,
         `Claims started or updated (${lines.claims.length}):\n${lines.claims.join('\n') || 'none'}`,

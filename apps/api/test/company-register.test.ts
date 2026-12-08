@@ -121,5 +121,13 @@ describe('company land register (H2)', () => {
     const mail = outbox.slice(before).find((m) => m.type === 'admin_company_digest');
     expect(mail?.text).toContain(tag);
     expect(mail?.text).toContain(`/p/${p.slug}`);
+    expect(mail?.subject).toMatch(/^\[FlatMeta admin\] Company land /); // names the workspace
+  });
+
+  it('8 Dec: daily digest is not sent on a day with nothing to report', async () => {
+    const before = outbox.length;
+    const res = await companyDigest(new Date('2001-01-02T12:00:00Z')); // a day with no company plots, claims or removals
+    expect(res).toEqual({ sent: 0, added: 0, claims: 0, removals: 0 });
+    expect(outbox.slice(before).filter((m) => m.type === 'admin_company_digest')).toHaveLength(0);
   });
 });
