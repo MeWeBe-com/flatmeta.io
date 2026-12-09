@@ -727,7 +727,8 @@ export function WorldExperience({ stats }: { stats: { plots: number; showcase: n
         <div className="glass rounded-2xl p-4 animate-rise">
           <div className="flex items-start gap-2">
             <div>
-              <h2 className="font-display font-bold text-lg leading-tight">{t('app.tagline')}</h2>
+              {/* Not a heading: the page's <h1> already says this (site fixes 9 Dec 2026, fix 2). */}
+              <p className="font-display font-bold text-lg leading-tight">{t('app.tagline')}</p>
               <p className="text-sm muted mt-1">Explore glowing plots around the globe, then claim your own. Your first plot is free.</p>
             </div>
           </div>
