@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gte, isNotNull, lte, sql } from 'drizzle-orm';
 import { indexablePlot, publicShowcase } from '../lib/visibility.js';
 import { sitemapVersion } from '../lib/indexing.js';
+import { internalUserSql } from '../lib/internal-accounts.js';
 import { key, redis } from '../lib/redis.js';
 import { z } from 'zod';
 import type { App } from '../app.js';
@@ -112,6 +113,9 @@ export default async function regionRoutes(app: App) {
  * the newest change among their indexable plots. Cached in Redis for 10 minutes under the sitemap version, which
  * every publish / edit / hide / remove bumps (lib/indexing.ts), so new and changed content shows up at once.
  */
+/** A slug with the word "qa" or "test" in it (qa-flatmeta-20261202, flatmeta-qa-test-org; not "contest"). */
+export const QA_SLUG = '(^|[-_])(qa|test)([-_]|$)';
+
 export async function sitemapRoutes(app: App) {
   app.get('/v1/sitemap', { schema: { tags: ['regions'], summary: 'Public URLs for the sitemap' } }, async () => {
     const cacheKey = key('sitemap', 'feed', await sitemapVersion());
@@ -136,9 +140,15 @@ export async function sitemapRoutes(app: App) {
       db
         .select({ username: schema.users.username, updatedAt: schema.users.updatedAt })
         .from(schema.users)
-        .where(sql`${schema.users.bannedAt} is null and exists (select 1 from plots p where p.owner_user_id = ${schema.users.id} and p.status = 'active')`)
+        // 9 Dec 2026 (site fixes, fix 2): staff and QA accounts (lib/internal-accounts.ts) are not public profiles to index.
+        .where(sql`${schema.users.bannedAt} is null and not ${internalUserSql(schema.users)} and exists (select 1 from plots p where p.owner_user_id = ${schema.users.id} and p.status = 'active')`)
         .limit(20000),
-      db.select({ slug: schema.organizations.slug, updatedAt: schema.organizations.updatedAt }).from(schema.organizations).limit(10000),
+      // Organisations: only those with at least one active plot, and never a QA or test organisation (slug words "qa" or "test").
+      db
+        .select({ slug: schema.organizations.slug, updatedAt: schema.organizations.updatedAt })
+        .from(schema.organizations)
+        .where(sql`${schema.organizations.slug} !~* ${QA_SLUG} and exists (select 1 from plots p where p.owner_org_id = ${schema.organizations.id} and p.status = 'active')`)
+        .limit(10000),
       // G12: /brands/<cc> pages for countries with reserved company land.
       db.select({ code: schema.plots.countryCode, lastmod }).from(schema.plots).where(and(publicShowcase(), sql`${schema.plots.countryCode} is not null`)).groupBy(schema.plots.countryCode),
       // /brands/city/<slug> pages: cities with at least three public company plots.

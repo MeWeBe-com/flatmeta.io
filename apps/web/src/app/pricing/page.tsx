@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { FREE_LAND_CELLS, PAID_CHECKOUT } from '@/lib/config';
 import { PageShell } from '@/components/site-chrome';
-import { Breadcrumbs, JsonLd, softwareAppJsonLd } from '@/lib/seo';
+import { Breadcrumbs, JsonLd, softwareAppJsonLd, withSocial } from '@/lib/seo';
 import { serverApi } from '@/lib/server-api';
 import { PricingClient, type Plans } from './pricing-client';
 import { PricingLoader } from './pricing-loader';
@@ -12,11 +12,11 @@ import { CustomerStories, FoundingOffer } from '@/components/social-proof';
 // otherwise keep the previous API's plans and prices in the build until the cache gave way.
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   title: 'Pricing',
   description: PAID_CHECKOUT ? 'Free Homestead plot for everyone. Buy land by the cell, boost your plot, or get Plus, Business or Brand.' : `Claim up to ${FREE_LAND_CELLS} squares of the world map for free. Everything free works today; paid plans open later.`,
   alternates: { canonical: '/pricing' },
-};
+});
 
 export default async function PricingPage() {
   const data = await serverApi<Plans>('/billing/plans', { auth: false, revalidate: 300 }).catch(() => null);

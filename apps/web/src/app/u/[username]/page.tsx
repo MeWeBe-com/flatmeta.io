@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { withSocial } from '@/lib/seo';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { PageShell } from '@/components/site-chrome';
 import { Avatar, EmptyState, NamedIcon, PlotGrid, SectionTitle } from '@/components/ui';
@@ -19,7 +20,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { username } = await params;
   const d = await load(username).catch(() => null);
   if (!d) return { title: 'Explorer not found' };
-  return { title: `${d.user.displayName} (@${d.user.username})`, description: d.user.bio ?? `${d.user.displayName} is a level ${d.user.level} ${d.user.levelTitle} on FlatMeta, the shared world map. See their plots, achievements and clans.`, alternates: { canonical: `${SITE_URL}/u/${d.user.username}` } };
+  // 9 Dec 2026 (fix 2, carried over from 7 Dec): a profile with no plots has nothing to index.
+  return withSocial({ title: `${d.user.displayName} (@${d.user.username})`, description: d.user.bio ?? `${d.user.displayName} is a level ${d.user.level} ${d.user.levelTitle} on FlatMeta, the shared world map. See their plots, achievements and clans.`, alternates: { canonical: `${SITE_URL}/u/${d.user.username}` }, ...(d.plots.length === 0 ? { robots: { index: false, follow: true } } : {}) });
 }
 
 export default async function UserPage({ params }: Params) {

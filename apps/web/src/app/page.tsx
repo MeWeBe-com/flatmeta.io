@@ -3,12 +3,12 @@ import { API_INTERNAL_URL } from '@/lib/internal';
 import { Suspense } from 'react';
 import { WorldExperience } from '@/components/world/world-experience';
 import { HomeFirstPaint } from '@/components/world/home-first-paint';
-import { JsonLd } from '@/lib/seo';
+import { JsonLd, withSocial } from '@/lib/seo';
 import { SITE_URL } from '@/lib/config';
 import { t } from '@/lib/i18n';
 
 // The map takes ?at=, ?plot=, ?dm= … parameters: they all describe the same page.
-export const metadata: Metadata = { alternates: { canonical: '/' } };
+export const metadata: Metadata = withSocial({ alternates: { canonical: '/' } });
 
 async function getStats() {
   try {

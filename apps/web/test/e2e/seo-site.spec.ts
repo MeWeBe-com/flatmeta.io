@@ -68,3 +68,23 @@ test('/explore is paginated with crawlable ?page= links and a canonical per page
   // Past the end: a real 404, not an empty page.
   expect((await request.get('/explore?page=999')).status()).toBe(404);
 });
+
+// Site fixes 9 Dec 2026 (fix 2, carried over from 7 Dec): share tags describe the page itself, not the home page.
+test('share tags match the page: og:url is the canonical, og/twitter title and description are the page’s own', async ({ request }) => {
+  const dec = (s: string) => s.replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  const meta = (html: string, attr: string, name: string) => {
+    const m = html.match(new RegExp(`<meta ${attr}="${name}" content="([^"]*)"`));
+    return m ? dec(m[1]!) : null;
+  };
+  for (const path of ['/', ...HUBS, '/for/local-businesses', '/compare/google-business-profile']) {
+    const { html, title, canonical } = await page(request, path);
+    expect(canonical, path).toBeTruthy();
+    expect(meta(html, 'property', 'og:url'), `${path}: og:url`).toBe(canonical);
+    expect(meta(html, 'property', 'og:title'), `${path}: og:title`).toBe(dec(title));
+    expect(meta(html, 'name', 'twitter:title'), `${path}: twitter:title`).toBe(dec(title));
+    const description = meta(html, 'name', 'description');
+    expect(description, path).toBeTruthy();
+    expect(meta(html, 'property', 'og:description'), `${path}: og:description`).toBe(description);
+    expect(meta(html, 'property', 'og:image'), `${path}: og:image`).toBeTruthy();
+  }
+});

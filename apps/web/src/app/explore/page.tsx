@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { PageShell } from '@/components/site-chrome';
 import { serverApi } from '@/lib/server-api';
-import { Breadcrumbs } from '@/lib/seo';
+import { Breadcrumbs, withSocial } from '@/lib/seo';
 import type { Country, Plot } from '@/lib/types';
 import { ExploreClient } from './explore-client';
 
@@ -18,11 +18,11 @@ const pageOf = (p?: string) => Math.max(1, Math.min(500, Math.floor(Number(p)) |
  */
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const page = pageOf((await searchParams).page);
-  return {
+  return withSocial({
     title: page > 1 ? `Explore plots · page ${page}` : 'Explore plots',
     description: 'Discover trending, new and most-loved plots on FlatMeta, plus showcase brands and local businesses from around the world.',
     alternates: { canonical: page > 1 ? `/explore?page=${page}` : '/explore' },
-  };
+  });
 }
 
 export default async function ExplorePage({ searchParams }: Props) {

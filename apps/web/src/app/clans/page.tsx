@@ -1,15 +1,15 @@
 import type { Metadata } from 'next';
 import { PageShell } from '@/components/site-chrome';
-import { Breadcrumbs } from '@/lib/seo';
+import { Breadcrumbs, withSocial } from '@/lib/seo';
 import { serverApi } from '@/lib/server-api';
 import type { Clan, ClanRank } from '@/lib/types';
 import { ClansClient } from './clans-client';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   alternates: { canonical: '/clans' },
   title: 'Clans',
   description: 'Team up with other explorers. Found a clan, climb the clan leaderboard, and chat with your team on the FlatMeta map.',
-};
+});
 
 export default async function ClansPage() {
   const [board, list] = await Promise.all([

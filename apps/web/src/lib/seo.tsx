@@ -1,5 +1,7 @@
+import type { Metadata } from 'next';
 import { COMPANY_NAME, SAME_AS, SITE_URL } from './config';
 import type { Plot } from './types';
+import { t as tr } from './i18n';
 
 const DAY_MAP: Record<string, string> = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
 
@@ -64,6 +66,32 @@ export function plotTitle(p: Plot) {
   const country = p.countryCode ? SHORT_COUNTRY[p.countryCode] ?? p.countryName : null;
   const shorter = country ? `${head} · ${country}` : head;
   return shorter.length <= 60 ? shorter : trimWords(head, 60);
+}
+
+/** The home page's title (the layout's default title). */
+export const HOME_TITLE = `${tr('app.name')} · ${tr('app.tagline')}`;
+
+/**
+ * 9 Dec 2026 (site fixes, carried over from 7 Dec): share tags that match the page. og:url is the canonical URL,
+ * og:title and twitter:title are the page's own <title>, og:description and twitter:description its meta description.
+ * Without this every page inherited the layout's home-page share title and no og:url. Wrap a page's metadata:
+ * `export const metadata = withSocial({ title, description, alternates: { canonical } })`. Fields a page sets in
+ * openGraph or twitter itself (images, type, locale) are kept.
+ */
+export function withSocial(m: Metadata): Metadata {
+  const raw = m.alternates?.canonical;
+  const canonical = typeof raw === 'string' ? raw : raw instanceof URL ? raw.toString() : (raw?.url?.toString() ?? undefined);
+  const url = canonical; // a relative canonical resolves against metadataBase, exactly like <link rel="canonical">
+  const t = m.title;
+  const title =
+    typeof t === 'string' ? `${t} · FlatMeta` : t && typeof t === 'object' && 'absolute' in t && t.absolute ? t.absolute : t && typeof t === 'object' && 'default' in t ? t.default : HOME_TITLE;
+  const description = m.description ?? tr('app.description'); // the layout's description when the page has none
+  return {
+    ...m,
+    // The site share image unless the page sets its own (a page's openGraph replaces the layout's, image included).
+    openGraph: { type: 'website', siteName: 'FlatMeta', images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: title }], ...(m.openGraph ?? {}), title, description, ...(url ? { url } : {}) },
+    twitter: { card: 'summary_large_image', ...(m.twitter ?? {}), title, description },
+  };
 }
 
 /**

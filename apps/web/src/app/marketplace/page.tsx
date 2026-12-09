@@ -2,16 +2,16 @@ import type { Metadata } from 'next';
 import { ComingSoon } from '@/components/coming-soon';
 import { PAID_CHECKOUT } from '@/lib/config';
 import { PageShell } from '@/components/site-chrome';
-import { Breadcrumbs } from '@/lib/seo';
+import { Breadcrumbs, withSocial } from '@/lib/seo';
 import { serverApi } from '@/lib/server-api';
 import type { Country, Listing } from '@/lib/types';
 import { MarketClient } from './market-client';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   alternates: { canonical: '/marketplace' },
   title: 'Marketplace',
   description: 'Buy land from other FlatMeta players. Plots are licences to display your content on the map, not investments.',
-};
+});
 
 export default async function MarketplacePage() {
   const [listings, countries] = await Promise.all([

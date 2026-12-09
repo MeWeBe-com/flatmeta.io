@@ -4,7 +4,7 @@ import { PageShell } from '@/components/site-chrome';
 import { BrandsDirectory, type BrandCitiesRes, type BrandsRes } from '@/components/brands-directory';
 import { serverApi } from '@/lib/server-api';
 import { SITE_URL } from '@/lib/config';
-import { Breadcrumbs, siteTitle } from '@/lib/seo';
+import { Breadcrumbs, siteTitle, withSocial } from '@/lib/seo';
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ q?: string; page?: string }> };
 
@@ -21,12 +21,12 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const page = Math.max(1, Math.min(500, Number((await searchParams).page) || 1));
   const city = await findCity(slug);
   if (!city) return { title: 'Not found' };
-  return {
+  return withSocial({
     title: siteTitle(`Companies in ${city.name} on FlatMeta${page > 1 ? ` · page ${page}` : ''}`),
     description: `${city.count} companies headquartered in or near ${city.name} have land reserved next to their headquarters on the FlatMeta world map. Each plot is unclaimed until the company verifies it.`,
     // Like /brands/<cc>: each page of the list is its own canonical URL; the search box (?q=) is not.
     alternates: { canonical: `${SITE_URL}/brands/city/${city.slug}${page > 1 ? `?page=${page}` : ''}` },
-  };
+  });
 }
 
 export default async function BrandsCityPage({ params, searchParams }: Props) {

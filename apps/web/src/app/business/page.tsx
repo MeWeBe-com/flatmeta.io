@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { BadgeCheck, Bot, Clock, LineChart, MapPinned, Megaphone, Sparkles, Users } from 'lucide-react';
 import { PageShell } from '@/components/site-chrome';
-import { Breadcrumbs, siteTitle } from '@/lib/seo';
+import { Breadcrumbs, siteTitle, withSocial } from '@/lib/seo';
 import { PlotGrid } from '@/components/ui';
 import { Faq, HowItWorks, PaymentTrust, TrustStats } from '@/components/trust';
 import { CustomerStories, FoundingOffer } from '@/components/social-proof';
@@ -14,11 +14,11 @@ import type { Plot } from '@/lib/types';
 // otherwise keep the previous API's plans and prices in the build until the cache gave way.
 export const dynamic = 'force-dynamic';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   alternates: { canonical: '/business' },
   title: siteTitle('FlatMeta for business and brands'),
   description: 'Be the place people and AI agents find on the map. A beautiful, verified business plot with offers, hours and leads, and showcase landmarks for brands.',
-};
+});
 
 const FEATURES = [
   { icon: MapPinned, title: 'Your spot on the living map', body: 'A glowing plot on the exact block where your customers are, visible from the globe down to the street.' },

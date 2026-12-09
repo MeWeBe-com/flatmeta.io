@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { Check } from 'lucide-react';
 import { PageShell } from '@/components/site-chrome';
 import { PaymentTrust, TrustStats } from '@/components/trust';
-import { Breadcrumbs, JsonLd, siteTitle } from '@/lib/seo';
+import { Breadcrumbs, JsonLd, siteTitle, withSocial } from '@/lib/seo';
 import { COMPARE_PAGES, FOR_PAGES, faqJsonLd } from '@/lib/landing';
 
 /** GL7: buyer-intent landing pages: /for/local-businesses, /for/brands, /for/creators. */
@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const page = FOR_PAGES.find((p) => p.slug === slug);
   if (!page) return {};
-  return { title: siteTitle(page.title), description: page.description, alternates: { canonical: `/for/${page.slug}` }, openGraph: { title: page.title, description: page.description } };
+  return withSocial({ title: siteTitle(page.title), description: page.description, alternates: { canonical: `/for/${page.slug}` }, openGraph: { title: page.title, description: page.description } });
 }
 
 export default async function ForPage({ params }: { params: Promise<{ slug: string }> }) {

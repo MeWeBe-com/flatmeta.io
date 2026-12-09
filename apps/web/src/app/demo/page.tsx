@@ -4,7 +4,7 @@ import { Bot, CalendarCheck, Eye, Heart, MapPinned, MessageSquare, Sparkles, Tag
 import { PageShell } from '@/components/site-chrome';
 import { OpenNowBadge } from '@/components/plot/open-now';
 import { FunnelBeacon } from '@/components/funnel-beacon';
-import { Breadcrumbs, siteTitle } from '@/lib/seo';
+import { Breadcrumbs, siteTitle, withSocial } from '@/lib/seo';
 import { SAMPLE, sampleStructuredData } from '@/lib/demo';
 
 /**
@@ -12,11 +12,11 @@ import { SAMPLE, sampleStructuredData } from '@/lib/demo';
  * shows on the map, and what an AI assistant reads. The business is a clearly labelled SAMPLE (fictional, never in
  * the sitemap's plot lists, never emitted as real structured data): its JSON-LD is shown as text, not as a script.
  */
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   title: siteTitle('See FlatMeta in 30 seconds: a sample business page'),
   description: 'A sample business page on FlatMeta: hours with an Open now marker, an offer, booking links, a guestbook, its spot on the map, and the structured data AI assistants read.',
   alternates: { canonical: '/demo' },
-};
+});
 
 const STEPS = [
   { icon: MapPinned, title: '1. A spot on the real map', body: 'The page sits on the squares around the real address and glows on the map, from the globe down to the street.' },

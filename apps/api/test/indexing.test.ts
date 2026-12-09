@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { db, pool, schema } from '../src/db/client.js';
-import { closeRedis } from '../src/lib/redis.js';
+import { closeRedis, redis } from '../src/lib/redis.js';
 import { config } from '../src/config.js';
-import { flushIndexNow, plotIndexChanged } from '../src/lib/indexing.js';
+import { SITEMAP_VERSION_KEY, flushIndexNow, plotIndexChanged } from '../src/lib/indexing.js';
 import { isGone, isIndexable } from '../src/lib/visibility.js';
 import type { App } from '../src/app.js';
 import { freeRect, getApp, login } from './helpers.js';
@@ -140,5 +140,44 @@ describe('IndexNow', () => {
     expect(await flushIndexNow()).toMatchObject({ urls: [] });
     expect(fetchMock).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
+  });
+});
+
+describe('the sitemap feed leaves out staff, QA and empty profiles (site fixes 9 Dec 2026, fix 2)', () => {
+  type FullFeed = { users: { username: string }[]; orgs: { slug: string }[] };
+  const full = async () => json(await app.inject('/v1/sitemap')) as FullFeed;
+  async function orgWithPlot(slug: string, withPlot = true) {
+    const [org] = await db.insert(schema.organizations).values({ slug, name: slug }).returning();
+    if (withPlot) {
+      const { plot } = await claimed();
+      await db.update(schema.plots).set({ ownerOrgId: org!.id }).where(eq(schema.plots.id, plot.id));
+    }
+    return org!;
+  }
+  it('lists a real organisation and owner, but not QA or test organisations, empty ones, or internal accounts', async () => {
+    const n = Date.now().toString(36);
+    await orgWithPlot(`harbour-bakers-${n}`);
+    await orgWithPlot(`qa-flatmeta-${n}`);
+    await orgWithPlot(`flatmeta-qa-test-org-${n}`);
+    await orgWithPlot(`contest-cafe-${n}`);
+    await orgWithPlot(`empty-org-${n}`, false);
+    const real = await claimed();
+    const qa = await login(`flatmeta-qa-${n}@example.com`);
+    await app.inject({ method: 'POST', url: '/v1/plots/claim', headers: qa.headers, payload: { rect: freeRect() } });
+    const staff = await login(`staff-${n}@example.com`, 'admin');
+    await app.inject({ method: 'POST', url: '/v1/plots/claim', headers: staff.headers, payload: { rect: freeRect() } });
+
+    await redis.incr(SITEMAP_VERSION_KEY()); // direct database writes above: drop the cached feed
+    const { users, orgs } = await full();
+    const slugs = orgs.map((o) => o.slug);
+    expect(slugs).toContain(`harbour-bakers-${n}`);
+    expect(slugs).toContain(`contest-cafe-${n}`); // "test" inside a word is not a test organisation
+    expect(slugs).not.toContain(`qa-flatmeta-${n}`);
+    expect(slugs).not.toContain(`flatmeta-qa-test-org-${n}`);
+    expect(slugs).not.toContain(`empty-org-${n}`);
+    const names = users.map((u) => u.username);
+    expect(names).toContain(real.owner.user.username);
+    expect(names).not.toContain(qa.user.username);
+    expect(names).not.toContain(staff.user.username);
   });
 });

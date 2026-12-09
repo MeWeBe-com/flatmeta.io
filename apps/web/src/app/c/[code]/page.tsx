@@ -7,7 +7,7 @@ import { Avatar, EmptyState, PlotGrid, SectionTitle } from '@/components/ui';
 import { VisitTracker } from '@/components/visit-tracker';
 import { serverApi } from '@/lib/server-api';
 import { SITE_URL } from '@/lib/config';
-import { Breadcrumbs, JsonLd } from '@/lib/seo';
+import { Breadcrumbs, JsonLd, withSocial } from '@/lib/seo';
 import type { Plot, Region } from '@/lib/types';
 
 type Params = { params: Promise<{ code: string }> };
@@ -27,11 +27,11 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const d = await load(code).catch(() => null);
   if (!d) return { title: 'Country not found' };
   const title = `${d.country.name} on the world map`;
-  return {
+  return withSocial({
     title,
     description: `Explore ${d.country.plotCount + d.country.showcaseCount} plots in ${d.country.name} on FlatMeta: trending places, showcase brands and the top landholders. Claim your own corner of ${d.country.name}.`,
     alternates: { canonical: `${SITE_URL}/c/${code.toLowerCase()}` },
-  };
+  });
 }
 
 export default async function CountryPage({ params }: Params) {

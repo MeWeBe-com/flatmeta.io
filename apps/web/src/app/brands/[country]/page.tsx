@@ -4,7 +4,7 @@ import { PageShell } from '@/components/site-chrome';
 import { BrandsDirectory, type BrandsRes } from '@/components/brands-directory';
 import { serverApi } from '@/lib/server-api';
 import { SITE_URL } from '@/lib/config';
-import { Breadcrumbs, siteTitle } from '@/lib/seo';
+import { Breadcrumbs, siteTitle, withSocial } from '@/lib/seo';
 
 type Props = { params: Promise<{ country: string }>; searchParams: Promise<{ q?: string; page?: string }> };
 
@@ -16,12 +16,12 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   if (!/^[a-z]{2}$/i.test(country)) return { title: 'Not found' };
   const data = await load(country.toUpperCase());
   const name = data?.countries.find((c) => c.code === country.toUpperCase())?.name ?? country.toUpperCase();
-  return {
+  return withSocial({
     title: siteTitle(`Companies in ${name} on FlatMeta${page > 1 ? ` · page ${page}` : ''}`),
     description: `Companies in ${name} with land reserved next to their headquarters on the FlatMeta world map.`,
     // M7: each page of the list is its own canonical URL (page 2 is not a copy of page 1), so every company is crawlable.
     alternates: { canonical: `${SITE_URL}/brands/${country.toLowerCase()}${page > 1 ? `?page=${page}` : ''}` },
-  };
+  });
 }
 
 export default async function BrandsCountryPage({ params, searchParams }: Props) {

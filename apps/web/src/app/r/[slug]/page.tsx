@@ -7,7 +7,7 @@ import { EmptyState, PlotGrid, SectionTitle } from '@/components/ui';
 import { VisitTracker } from '@/components/visit-tracker';
 import { serverApi } from '@/lib/server-api';
 import { SITE_URL } from '@/lib/config';
-import { JsonLd } from '@/lib/seo';
+import { JsonLd, withSocial } from '@/lib/seo';
 import type { Plot, Region } from '@/lib/types';
 
 type Params = { params: Promise<{ slug: string }> };
@@ -24,11 +24,11 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const d = await load(slug).catch(() => null);
   if (!d) return { title: 'City not found' };
-  return {
+  return withSocial({
     title: `${d.region.name}: plots, places and brands`,
     description: `Discover ${d.region.plots + d.region.showcase} plots in ${d.region.name} on FlatMeta, from local favourites to showcase brands. Claim your own corner of ${d.region.name}.`,
     alternates: { canonical: `${SITE_URL}/r/${slug}` },
-  };
+  });
 }
 
 export default async function RegionPage({ params }: Params) {

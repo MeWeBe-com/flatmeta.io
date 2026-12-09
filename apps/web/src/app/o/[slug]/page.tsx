@@ -5,7 +5,7 @@ import { PageShell } from '@/components/site-chrome';
 import { Avatar, EmptyState, PlotGrid, SectionTitle } from '@/components/ui';
 import { serverApi } from '@/lib/server-api';
 import { SITE_URL } from '@/lib/config';
-import { JsonLd } from '@/lib/seo';
+import { JsonLd, withSocial } from '@/lib/seo';
 import type { Org, Plot } from '@/lib/types';
 
 type Params = { params: Promise<{ slug: string }> };
@@ -15,7 +15,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const d = await load(slug).catch(() => null);
   if (!d) return { title: 'Organisation not found' };
-  return { title: d.org.name, description: d.org.description ?? `${d.org.name} on FlatMeta: ${d.plots.length} plots on the world map.`, alternates: { canonical: `${SITE_URL}/o/${d.org.slug}` } };
+  // 9 Dec 2026 (fix 2, carried over from 7 Dec): a profile with no plots has nothing to index.
+  return withSocial({ title: d.org.name, description: d.org.description ?? `${d.org.name} on FlatMeta: ${d.plots.length} plots on the world map.`, alternates: { canonical: `${SITE_URL}/o/${d.org.slug}` }, ...(d.plots.length === 0 ? { robots: { index: false, follow: true } } : {}) });
 }
 
 export default async function OrgPage({ params }: Params) {

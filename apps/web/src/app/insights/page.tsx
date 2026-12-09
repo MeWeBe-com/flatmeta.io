@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PageShell } from '@/components/site-chrome';
 import { INSIGHTS_PER_PAGE, publishedInsights } from '@/lib/insights';
-import { Breadcrumbs } from '@/lib/seo';
+import { Breadcrumbs, withSocial } from '@/lib/seo';
 
 /**
  * S5: the /insights hub, served by the app (the articles themselves stay static files the insights automation writes
@@ -18,13 +18,13 @@ const fmt = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB'
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const page = pageOf((await searchParams).page);
   const any = (await publishedInsights()).length > 0;
-  return {
+  return withSocial({
     title: page > 1 ? `Insights · page ${page}` : 'Insights',
     description: 'Articles about finding places on a map, small-business visibility, link-in-bio pages, brands near their headquarters and AI agents that recommend places.',
     alternates: { canonical: href(page) },
     // Nothing to index on a server without the articles folder (development, CI without fixtures).
     ...(any ? {} : { robots: { index: false, follow: true } }),
-  };
+  });
 }
 
 export default async function InsightsPage({ searchParams }: Props) {

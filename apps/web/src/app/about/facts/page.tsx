@@ -3,13 +3,13 @@ import Link from 'next/link';
 import { PageShell } from '@/components/site-chrome';
 import { API_INTERNAL_URL } from '@/lib/internal';
 import { API_DOCS_URL, MCP_URL, SITE_HOST, SITE_URL } from '@/lib/config';
-import { Breadcrumbs, JsonLd, ORG_ID, siteTitle } from '@/lib/seo';
+import { Breadcrumbs, JsonLd, ORG_ID, siteTitle, withSocial } from '@/lib/seo';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   title: siteTitle('FlatMeta facts'),
   description: 'Short, citable facts about FlatMeta: what it is, how land works, prices, companies on the map, data sources, and live numbers.',
   alternates: { canonical: `${SITE_URL}/about/facts` },
-};
+});
 export const revalidate = 3600;
 
 async function stats() {

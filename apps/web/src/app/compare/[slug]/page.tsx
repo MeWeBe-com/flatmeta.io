@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PageShell } from '@/components/site-chrome';
-import { Breadcrumbs, JsonLd, siteTitle } from '@/lib/seo';
+import { Breadcrumbs, JsonLd, siteTitle, withSocial } from '@/lib/seo';
 import { COMPARE_PAGES, FOR_PAGES, faqJsonLd } from '@/lib/landing';
 
 /** GL7: fair "FlatMeta vs X" pages: /compare/google-business-profile, /compare/linktree, /compare/earth2. */
@@ -13,7 +13,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const c = COMPARE_PAGES.find((x) => x.slug === slug);
   if (!c) return {};
-  return { title: siteTitle(c.title), description: c.description, alternates: { canonical: `/compare/${c.slug}` }, openGraph: { title: c.title, description: c.description } };
+  return withSocial({ title: siteTitle(c.title), description: c.description, alternates: { canonical: `/compare/${c.slug}` }, openGraph: { title: c.title, description: c.description } });
 }
 
 export default async function ComparePage({ params }: { params: Promise<{ slug: string }> }) {
