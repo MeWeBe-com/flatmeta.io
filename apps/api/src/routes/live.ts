@@ -1,9 +1,10 @@
-import { desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { publicShowcase } from '../lib/visibility.js';
 import { z } from 'zod';
 import type { App } from '../app.js';
 import { db, schema } from '../db/client.js';
 import { decorateActivity, onlineCount, registerHub } from '../realtime/hub.js';
+import { internalUserSql } from '../lib/internal-accounts.js';
 
 export default async function liveRoutes(app: App) {
   // The WebSocket (presence, avatars, chat, live activity) lives in the realtime hub.
@@ -32,7 +33,13 @@ export default async function liveRoutes(app: App) {
       const rows = await db
         .select()
         .from(schema.activity)
-        .where(req.query.country ? eq(schema.activity.countryCode, req.query.country.toUpperCase()) : undefined)
+        .where(
+          and(
+            req.query.country ? eq(schema.activity.countryCode, req.query.country.toUpperCase()) : undefined,
+            // 9 Dec 2026: staff and QA accounts are not public activity (lib/internal-accounts.ts).
+            sql`not exists (select 1 from ${schema.users} where ${schema.users.id} = ${schema.activity.actorUserId} and ${internalUserSql(schema.users)})`,
+          ),
+        )
         .orderBy(desc(schema.activity.createdAt))
         .limit(req.query.limit);
       return { activity: await decorateActivity(rows) };

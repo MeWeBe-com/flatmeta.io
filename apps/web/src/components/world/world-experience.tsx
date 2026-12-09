@@ -507,6 +507,8 @@ export function WorldExperience({ stats }: { stats: { plots: number; showcase: n
           <Link href="/explore" className="tap px-3 rounded-full hover:bg-white/5">{t('nav.explore')}</Link>
           <Link href="/leaderboards" className="tap px-3 rounded-full hover:bg-white/5">{t('nav.leaderboards')}</Link>
           <Link href="/business" className="tap px-3 rounded-full hover:bg-white/5">{t('nav.business')}</Link>
+          {/* 9 Dec 2026 (Aku, first impression): Pricing from the home page too (the phone menu already has it). */}
+          <Link href="/pricing" className="tap px-3 rounded-full hover:bg-white/5">{t('nav.pricing')}</Link>
         </nav>
         <div className="ml-auto pointer-events-auto">
           <UserMenu />
@@ -517,13 +519,13 @@ export function WorldExperience({ stats }: { stats: { plots: number; showcase: n
       {!openPlot && !claimMode && (
         <div className="absolute z-20 right-3 top-[72px] w-80 space-y-3 hidden md:block max-h-[calc(100dvh-200px)] overflow-y-auto overscroll-contain rounded-2xl fm-hide-short">
           <QuestTracker />
-          <LiveTicker onSelect={onActivity} onClaim={startClaim} />
+          <LiveTicker onSelect={onActivity} />
         </div>
       )}
       {mobilePanel && !openPlot && !claimMode && (
         <div className="md:hidden absolute z-20 inset-x-3 top-[72px] bottom-40 space-y-3 overflow-y-auto animate-rise fm-show-short-block fm-short-panel" data-testid="quests-panel">
           <QuestTracker />
-          <LiveTicker onSelect={(a) => { setMobilePanel(false); onActivity(a); }} onClaim={() => { setMobilePanel(false); startClaim(); }} />
+          <LiveTicker onSelect={(a) => { setMobilePanel(false); onActivity(a); }} />
         </div>
       )}
 

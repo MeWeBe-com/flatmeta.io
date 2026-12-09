@@ -2,6 +2,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { db, schema } from '../db/client.js';
 import { key, publish } from '../lib/redis.js';
 import { logger } from '../lib/logger.js';
+import { isInternalAccount } from '../lib/internal-accounts.js';
 
 export const LIVE_CHANNEL = () => key('live');
 
@@ -13,6 +14,12 @@ export interface ActivityInput {
   lat?: number | null;
   lng?: number | null;
   payload?: Record<string, unknown>;
+}
+
+async function internalActor(userId: string | null): Promise<boolean> {
+  if (!userId) return false;
+  const [u] = await db.select({ email: schema.users.email, role: schema.users.role }).from(schema.users).where(eq(schema.users.id, userId));
+  return !!u && isInternalAccount(u);
 }
 
 /** Records a public activity event and pushes it to live subscribers. */
@@ -29,7 +36,8 @@ export async function publishActivity(input: ActivityInput) {
       payload: input.payload ?? {},
     })
     .returning();
-  if (row) {
+  // Staff and QA accounts are recorded but never broadcast to the public Live feed (9 Dec 2026).
+  if (row && !(await internalActor(row.actorUserId))) {
     await publish(LIVE_CHANNEL(), JSON.stringify({ type: 'activity', activity: row }));
   }
   return row;

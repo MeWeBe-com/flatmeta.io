@@ -36,11 +36,14 @@ export function freshActivity<T extends { createdAt: string }>(list: T[], now = 
   return list.filter((a) => now - new Date(a.createdAt).getTime() <= FRESH_MS);
 }
 
-export function LiveTicker({ onSelect, onClaim, limit = 6 }: { onSelect: (a: Activity) => void; onClaim?: () => void; limit?: number }) {
+export function LiveTicker({ onSelect, limit = 6 }: { onSelect: (a: Activity) => void; limit?: number }) {
   const { activity: all, connected } = useLive();
   const activity = freshActivity(all);
+  // 9 Dec 2026 (Aku, first impression #8): an empty Live panel reads as an empty world, so it is not shown at all.
+  // Staff and QA accounts are left out by the API (lib/internal-accounts.ts), so their activity never fills it.
+  if (!activity.length) return null;
   return (
-    <div className="glass rounded-2xl p-3">
+    <div className="glass rounded-2xl p-3" data-testid="live-panel">
       <div className="flex items-center gap-2 px-1 pb-2 text-sm font-display font-bold">
         <Radio size={14} className={clsx(connected ? 'text-[var(--color-coral)] animate-pulse' : 'muted')} /> Live
       </div>
@@ -56,16 +59,6 @@ export function LiveTicker({ onSelect, onClaim, limit = 6 }: { onSelect: (a: Act
             </button>
           </li>
         ))}
-        {!activity.length && (
-          <li className="px-2 space-y-2" data-testid="live-empty">
-            <p className="text-xs muted">Quiet this week. Be the first: your first land is free.</p>
-            {onClaim && (
-              <button className="btn-sm btn-ghost" onClick={onClaim}>
-                Claim a plot
-              </button>
-            )}
-          </li>
-        )}
       </ul>
     </div>
   );
