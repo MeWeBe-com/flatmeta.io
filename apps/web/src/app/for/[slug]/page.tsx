@@ -5,7 +5,7 @@ import { Check } from 'lucide-react';
 import { PageShell } from '@/components/site-chrome';
 import { PaymentTrust, TrustStats } from '@/components/trust';
 import { Breadcrumbs, JsonLd, siteTitle, withSocial } from '@/lib/seo';
-import { COMPARE_PAGES, FOR_PAGES, faqJsonLd } from '@/lib/landing';
+import { COMPARE_PAGES, FOR_PAGES, faqJsonLd, type LandingFaq } from '@/lib/landing';
 
 /** GL7: buyer-intent landing pages: /for/local-businesses, /for/brands, /for/creators. */
 export const dynamicParams = false;
@@ -50,7 +50,7 @@ export default async function ForPage({ params }: { params: Promise<{ slug: stri
           {page.faq.map((f) => (
             <div key={f.q} className="surface p-4">
               <h3 className="font-semibold">{f.q}</h3>
-              <p className="text-sm muted mt-1">{f.a}</p>
+              <p className="text-sm muted mt-1"><FaqAnswer f={f} /></p>
             </div>
           ))}
         </section>
@@ -65,5 +65,18 @@ export default async function ForPage({ params }: { params: Promise<{ slug: stri
         <PaymentTrust />
       </div>
     </PageShell>
+  );
+}
+
+/** The answer text, with the words of f.link (when given) linked to its source. */
+function FaqAnswer({ f }: { f: LandingFaq }) {
+  const at = f.link ? f.a.indexOf(f.link.text) : -1;
+  if (!f.link || at < 0) return <>{f.a}</>;
+  return (
+    <>
+      {f.a.slice(0, at)}
+      <a href={f.link.href} className="underline" target="_blank" rel="noopener">{f.link.text}</a>
+      {f.a.slice(at + f.link.text.length)}
+    </>
   );
 }

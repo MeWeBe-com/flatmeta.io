@@ -19,6 +19,14 @@ describe('GL7 landing and comparison pages', () => {
     }
     expect(faqJsonLd(FOR_PAGES[0].faq)).toMatchObject({ '@type': 'FAQPage', mainEntity: [{ '@type': 'Question' }, {}, {}] });
   });
+  it('a source link names words that are in the answer (site fixes 9 Dec 2026, 7 Dec fix 3)', () => {
+    const lb = FOR_PAGES.find((p) => p.slug === 'local-businesses')!;
+    expect(lb.faq.filter((f) => f.q === 'Do I need a website?')).toHaveLength(1);
+    for (const f of [...FOR_PAGES, ...COMPARE_PAGES].flatMap((p) => p.faq)) if (f.link) {
+      expect(f.a, f.q).toContain(f.link.text);
+      expect(f.link.href).toMatch(/^https:\/\//);
+    }
+  });
   it('comparisons are fair: every row states both sides', () => {
     for (const c of COMPARE_PAGES) for (const r of c.rows) expect(r.flatmeta && r.other, `${c.slug}: ${r.label}`).toBeTruthy();
   });

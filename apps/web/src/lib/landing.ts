@@ -5,7 +5,8 @@ import { SITE_HOST } from '@/lib/config';
  * so the pages, the sitemap, llms.txt and the tests all read one list. Claims about other products are kept to what
  * their own sites say publicly (checked November 2026) and say "check their site" for anything that changes.
  */
-export interface LandingFaq { q: string; a: string }
+/** link: words of the answer shown as a link to a source (the JSON-LD keeps the plain answer). */
+export interface LandingFaq { q: string; a: string; link?: { text: string; href: string } }
 export interface Landing {
   slug: string;
   title: string;
@@ -36,7 +37,12 @@ export const FOR_PAGES: Landing[] = [
     faq: [
       { q: 'Does this replace my Google Business Profile?', a: 'No. Keep it. FlatMeta is an extra place to be found, with structured data that AI assistants read and a map that people browse for fun.' },
       { q: 'What does it cost?', a: 'Your first land and the verified badge are free (you verify with an email at your domain or a DNS record). The Business plan adds offers, hours, team seats and analytics; prices are on the pricing page.' },
-      { q: 'Do I need a website?', a: 'No. Your FlatMeta page has its own link you can share, with a cover, a description, a gallery and your contact and booking links.' },
+      // Site fixes 9 Dec 2026 (7 Dec fix 3). Source: UK Business Data Survey 2026, sole traders: 76% have a website.
+      {
+        q: 'Do I need a website?',
+        a: 'No. Your FlatMeta page has its own shareable link and shows your hours, offers and booking link as text and structured data that search engines and AI assistants can read. If you do have a website, link it from your plot. About one in four UK sole traders still has no website (UK Business Data Survey 2026).',
+        link: { text: 'UK Business Data Survey 2026', href: 'https://www.gov.uk/government/statistics/uk-business-data-survey-2026/uk-business-data-survey-2026' },
+      },
     ],
   },
   {

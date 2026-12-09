@@ -29,3 +29,13 @@ test('the hidden audience links show up for keyboard users', async ({ page }) =>
   await link.focus();
   await expect(link).toBeVisible();
 });
+
+test('/for/local-businesses: one "Do I need a website?" answer, its source linked, the same text in FAQPage JSON-LD', async ({ request }) => {
+  const html = await (await request.get('/for/local-businesses')).text();
+  expect(html.match(/<h3[^>]*>Do I need a website\?<\/h3>/g)).toHaveLength(1);
+  expect(html).toContain('href="https://www.gov.uk/government/statistics/uk-business-data-survey-2026/uk-business-data-survey-2026"');
+  const ld = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([^<]+)<\/script>/g)].map((m) => JSON.parse(m[1]!));
+  const faq = ld.find((x) => x['@type'] === 'FAQPage') as { mainEntity: { name: string; acceptedAnswer: { text: string } }[] };
+  const q = faq.mainEntity.find((e) => e.name === 'Do I need a website?')!;
+  expect(q.acceptedAnswer.text).toContain('About one in four UK sole traders still has no website (UK Business Data Survey 2026).');
+});
