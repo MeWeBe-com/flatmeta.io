@@ -39,3 +39,13 @@ test('/for/local-businesses: one "Do I need a website?" answer, its source linke
   const q = faq.mainEntity.find((e) => e.name === 'Do I need a website?')!;
   expect(q.acceptedAnswer.text).toContain('About one in four UK sole traders still has no website (UK Business Data Survey 2026).');
 });
+
+test('home page HTML: the short business intro under "Who FlatMeta is for" (site fixes 10 Dec, fix 2)', async ({ request }) => {
+  const html = await (await request.get('/')).text();
+  // Count the text in the page itself, not in Next's script payload that repeats it.
+  const markup = html.replace(/<script\b[\s\S]*?<\/script>/g, '');
+  expect(markup.match(/alongside your Google Business Profile/g)).toHaveLength(1);
+  expect(html.match(/<h1\b/g)).toHaveLength(1);
+  const nav = html.slice(html.indexOf('id="who-for"'), html.indexOf('href="/for/local-businesses"'));
+  expect(nav).toContain('FlatMeta is a shared world map. Claim a plot at your real address');
+});

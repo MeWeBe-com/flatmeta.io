@@ -12,6 +12,10 @@ import { COMPARE_PAGES, FOR_PAGES } from '@/lib/landing';
 // The map takes ?at=, ?plot=, ?dm= … parameters: they all describe the same page.
 export const metadata: Metadata = withSocial({ alternates: { canonical: '/' } });
 
+/** The home page's one readable paragraph for people using screen readers, search engines and AI assistants. */
+const HOME_INTRO =
+  'FlatMeta is a shared world map. Claim a plot at your real address and get a page that people and AI assistants can read, published as schema.org data and listed in our sitemaps and llms.txt. Your first plot is free; see pricing for business features. FlatMeta works alongside your Google Business Profile and social accounts.';
+
 /** Hidden until focused, then shown top left (the layout's skip-link pattern). */
 const HIDDEN_LINK = 'sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] btn-primary';
 
@@ -48,6 +52,8 @@ export default async function Home() {
           like the skip link. */}
       <nav aria-labelledby="who-for">
         <h2 id="who-for" className="sr-only">Who FlatMeta is for</h2>
+        {/* Site fixes 10 Dec 2026 (fix 2): a short intro telling a business what it gets, in the server-rendered HTML. */}
+        <p className="sr-only">{HOME_INTRO}</p>
         <ul>
           {FOR_PAGES.map((p) => (
             <li key={p.slug}>
