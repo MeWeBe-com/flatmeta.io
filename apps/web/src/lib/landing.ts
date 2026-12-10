@@ -43,6 +43,11 @@ export const FOR_PAGES: Landing[] = [
         a: 'No. Your FlatMeta page has its own shareable link and shows your hours, offers and booking link as text and structured data that search engines and AI assistants can read. If you do have a website, link it from your plot. About one in four UK sole traders still has no website (UK Business Data Survey 2026).',
         link: { text: 'UK Business Data Survey 2026', href: 'https://www.gov.uk/government/statistics/uk-business-data-survey-2026/uk-business-data-survey-2026' },
       },
+      // Site fixes 10 Dec 2026 (fix 4).
+      {
+        q: 'Can I link my FlatMeta page from TikTok or Instagram?',
+        a: 'Yes. Your plot has its own shareable link, so you can put it in your TikTok or Instagram bio and send people who find you on social media to one page with your details.',
+      },
     ],
   },
   {

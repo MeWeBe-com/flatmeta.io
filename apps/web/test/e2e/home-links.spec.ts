@@ -49,3 +49,13 @@ test('home page HTML: the short business intro under "Who FlatMeta is for" (site
   const nav = html.slice(html.indexOf('id="who-for"'), html.indexOf('href="/for/local-businesses"'));
   expect(nav).toContain('FlatMeta is a shared world map. Claim a plot at your real address');
 });
+
+test('/for/local-businesses: TikTok/Instagram bio question, visible and in FAQPage JSON-LD with four Q&As (site fixes 10 Dec, fix 4)', async ({ request }) => {
+  const html = await (await request.get('/for/local-businesses')).text();
+  expect(html.match(/<h3[^>]*>Can I link my FlatMeta page from TikTok or Instagram\?<\/h3>/g)).toHaveLength(1);
+  const ld = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([^<]+)<\/script>/g)].map((m) => JSON.parse(m[1]!));
+  const faq = ld.find((x) => x['@type'] === 'FAQPage') as { mainEntity: { name: string; acceptedAnswer: { text: string } }[] };
+  expect(faq.mainEntity).toHaveLength(4);
+  const q = faq.mainEntity.find((e) => e.name === 'Can I link my FlatMeta page from TikTok or Instagram?')!;
+  expect(q.acceptedAnswer.text).toContain('put it in your TikTok or Instagram bio');
+});

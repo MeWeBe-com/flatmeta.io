@@ -17,7 +17,7 @@ describe('GL7 landing and comparison pages', () => {
       expect(p.description.length, p.slug).toBeLessThanOrEqual(220);
       expect(p.faq.length).toBeGreaterThan(0);
     }
-    expect(faqJsonLd(FOR_PAGES[0].faq)).toMatchObject({ '@type': 'FAQPage', mainEntity: [{ '@type': 'Question' }, {}, {}] });
+    expect(faqJsonLd(FOR_PAGES[0].faq)).toMatchObject({ '@type': 'FAQPage', mainEntity: [{ '@type': 'Question' }, {}, {}, {}] });
   });
   it('a source link names words that are in the answer (site fixes 9 Dec 2026, 7 Dec fix 3)', () => {
     const lb = FOR_PAGES.find((p) => p.slug === 'local-businesses')!;
