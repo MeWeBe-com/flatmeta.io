@@ -24,6 +24,7 @@ import { registerRoutes } from './routes/index.js';
 import { registerMcp } from './mcp/http.js';
 import { TRUSTED_PROXIES } from './lib/trust-proxy.js';
 import { workerStatus } from './lib/worker-heartbeat.js';
+import { pathOnly, urlHasEmail } from './lib/url-privacy.js';
 
 const trustProxy = () => (config.TRUST_PROXY ? TRUSTED_PROXIES : false);
 
@@ -36,6 +37,14 @@ export async function buildApp() {
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
+
+  // 10 Dec 2026 (privacy): no email address in a URL (lib/url-privacy.ts). Tests fail the request, so any route,
+  // link or prefetch that puts one there fails CI; production logs the path (never the address) to find the caller.
+  app.addHook('onRequest', async (req, reply) => {
+    if (!urlHasEmail(req.url)) return;
+    if (config.NODE_ENV === 'test') return reply.status(500).send({ error: { code: 'email_in_url', message: `An email address is in the URL of ${req.method} ${pathOnly(req.url)}` } });
+    req.log.warn({ method: req.method, path: pathOnly(req.url) }, 'email address in a request URL');
+  });
 
   await app.register(helmet, { contentSecurityPolicy: false, crossOriginResourcePolicy: { policy: 'cross-origin' } });
   await app.register(cors, {

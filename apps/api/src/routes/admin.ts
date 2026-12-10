@@ -186,12 +186,22 @@ export default async function adminRoutes(app: App) {
   });
 
   // ── Users ──
-  app.get('/v1/admin/users', { schema: { tags: ['admin'], summary: 'Search users', querystring: page.extend({ q: z.string().max(100).optional() }) } }, async (req) => {
-    requireStaff(req);
+  // 10 Dec 2026 (privacy): the search term is often an email address, so it travels in a POST body, never in the URL
+  // (URLs end up in nginx and Cloudflare logs). GET lists the newest users and refuses a search term.
+  const searchUsers = async (q: string | undefined, limit: number, offset: number) => {
     const U = schema.users;
-    const where = req.query.q ? or(ilike(U.email, `%${req.query.q}%`), ilike(U.username, `%${req.query.q}%`), ilike(U.displayName, `%${req.query.q}%`)) : undefined;
-    const rows = await db.select().from(U).where(where).orderBy(desc(U.createdAt)).limit(req.query.limit).offset(req.query.cursor);
+    const where = q ? or(ilike(U.email, `%${q}%`), ilike(U.username, `%${q}%`), ilike(U.displayName, `%${q}%`)) : undefined;
+    const rows = await db.select().from(U).where(where).orderBy(desc(U.createdAt)).limit(limit).offset(offset);
     return { users: rows.map((u) => ({ ...privateUser(u), bannedAt: u.bannedAt, aiCreditsBonus: u.aiCreditsBonus })) };
+  };
+  app.get('/v1/admin/users', { schema: { tags: ['admin'], summary: 'Newest users (search with POST /v1/admin/users/search)', querystring: page.extend({ q: z.string().max(100).optional() }) } }, async (req) => {
+    requireStaff(req);
+    if (req.query.q) throw badRequest('Search with POST /v1/admin/users/search, so the search term is not in the URL');
+    return searchUsers(undefined, req.query.limit, req.query.cursor);
+  });
+  app.post('/v1/admin/users/search', { schema: { tags: ['admin'], summary: 'Search users by email, username or name', body: page.extend({ q: z.string().max(100).optional() }) } }, async (req) => {
+    requireStaff(req);
+    return searchUsers(req.body.q || undefined, req.body.limit, req.body.cursor);
   });
 
   app.patch(

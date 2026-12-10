@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { api, patch } from '@/lib/api';
+import { patch, post } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
 import type { Me } from '@/lib/types';
 import { useGame, useSession } from '@/components/providers';
@@ -15,7 +15,8 @@ export default function AdminUsers() {
   const { toast } = useGame();
   const { me } = useSession();
   const isAdmin = me.user?.role === 'admin';
-  const load = () => void api<{ users: U[] }>(`/admin/users?limit=100${q ? `&q=${encodeURIComponent(q)}` : ''}`).then((r) => setUsers(r.users));
+  // The search term is often an email address: it goes in a POST body, never in the URL (10 Dec 2026, privacy).
+  const load = () => void post<{ users: U[] }>('/admin/users/search', { limit: 100, ...(q ? { q } : {}) }).then((r) => setUsers(r.users));
   useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps
   const update = async (u: U, body: Record<string, unknown>) => {
     await patch(`/admin/users/${u.id}`, body);
