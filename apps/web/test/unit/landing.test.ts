@@ -27,6 +27,12 @@ describe('GL7 landing and comparison pages', () => {
       expect(f.link.href).toMatch(/^https:\/\//);
     }
   });
+  it('does not imply llms.txt is how AI finds a business (site fixes 11 Dec 2026, fix 2)', () => {
+    const lb = FOR_PAGES.find((p) => p.slug === 'local-businesses')!;
+    const ai = lb.points.find((pt) => pt.title === 'Read by AI assistants')!;
+    expect(ai.body).toBe('Every page is listed in our sitemaps so search engines can find it, carries schema.org LocalBusiness data, and is also available through our llms.txt and MCP server for AI tools that use them.');
+    expect(JSON.stringify(FOR_PAGES)).not.toContain('the way AI agents look up places');
+  });
   it('comparisons are fair: every row states both sides', () => {
     for (const c of COMPARE_PAGES) for (const r of c.rows) expect(r.flatmeta && r.other, `${c.slug}: ${r.label}`).toBeTruthy();
   });

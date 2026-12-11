@@ -30,7 +30,8 @@ export const FOR_PAGES: Landing[] = [
     points: [
       { title: 'Your real address, on a living map', body: 'Claim the squares where your customers are. Your page glows on the map from the globe down to the street.' },
       { title: 'Hours, offers and "Open now"', body: 'Opening hours, a live open or closed marker, a featured offer and booking and contact links.' },
-      { title: 'Read by AI assistants', body: 'Every page is in our sitemaps, our llms.txt and our MCP server, the way AI agents look up places.' },
+      // Site fixes 11 Dec 2026 (fix 2): Google Search (AI Overviews, AI Mode) ignores llms.txt, so don't imply it is how AI finds a business.
+      { title: 'Read by AI assistants', body: 'Every page is listed in our sitemaps so search engines can find it, carries schema.org LocalBusiness data, and is also available through our llms.txt and MCP server for AI tools that use them.' },
       { title: 'Ready in minutes', body: 'Describe your place and the Plot Designer drafts the copy and artwork. Edit anything later.' },
     ],
     cta: { label: 'Claim your spot free', href: '/?claim' },
