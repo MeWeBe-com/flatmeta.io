@@ -33,6 +33,11 @@ describe('GL7 landing and comparison pages', () => {
     expect(ai.body).toBe('Every page is listed in our sitemaps so search engines can find it, carries schema.org LocalBusiness data, and is also available through our llms.txt and MCP server for AI tools that use them.');
     expect(JSON.stringify(FOR_PAGES)).not.toContain('the way AI agents look up places');
   });
+  it('the local-business hero makes no unsourced superlative (site fixes 11 Dec 2026, fix 4)', () => {
+    const lb = FOR_PAGES.find((p) => p.slug === 'local-businesses')!;
+    expect(lb.intro.startsWith('People now ask AI assistants as well as Google where to eat, shop and book.')).toBe(true);
+    expect(lb.intro).not.toContain('than ever');
+  });
   it('comparisons are fair: every row states both sides', () => {
     for (const c of COMPARE_PAGES) for (const r of c.rows) expect(r.flatmeta && r.other, `${c.slug}: ${r.label}`).toBeTruthy();
   });

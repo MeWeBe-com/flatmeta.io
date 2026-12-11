@@ -26,7 +26,8 @@ export const FOR_PAGES: Landing[] = [
     description: 'Put your café, shop or studio on a living world map: a verified page with hours, offers, booking links and an "Open now" marker, built as structured data for search engines and AI assistants.',
     chip: 'For local businesses',
     h1: 'Get your business found on the map, by people and by AI',
-    intro: 'More people ask an AI assistant "where should I eat near me?" than ever. FlatMeta gives your business a verified page at its real address, written as clean structured data (schema.org LocalBusiness) that assistants and search engines read, on a map people enjoy exploring.',
+    // Site fixes 11 Dec 2026 (fix 4): no unsourced superlative.
+    intro: 'People now ask AI assistants as well as Google where to eat, shop and book. FlatMeta gives your business a verified page at its real address, written as clean structured data (schema.org LocalBusiness) that assistants and search engines read, on a map people enjoy exploring.',
     points: [
       { title: 'Your real address, on a living map', body: 'Claim the squares where your customers are. Your page glows on the map from the globe down to the street.' },
       { title: 'Hours, offers and "Open now"', body: 'Opening hours, a live open or closed marker, a featured offer and booking and contact links.' },
