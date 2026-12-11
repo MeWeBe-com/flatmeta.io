@@ -24,6 +24,22 @@ test('for/ and compare/ pages: one h1, canonical, FAQ and breadcrumbs JSON-LD', 
   expect((await page.goto('/compare/nope'))?.status()).toBe(404);
 });
 
+test('guides index (site fixes 11 Dec 2026, fix 3): one h1, canonical, JSON-LD, noindex and out of the sitemap until a guide is published', async ({ page, request }) => {
+  const res = await page.goto('/guides');
+  expect(res?.status()).toBe(200);
+  await expect(page.locator('h1')).toHaveCount(1);
+  await expect(page.locator('h1')).toHaveText('Guides for local businesses');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/guides$/);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /(^|,\s*)follow/);
+  const types = (await ld(page)).map((x) => x['@type']);
+  expect(types).toEqual(expect.arrayContaining(['BreadcrumbList', 'Organization']));
+  await expect(page.locator('#main a[href="/for/local-businesses"]')).toBeVisible();
+  const pages = await (await request.get('/sitemap-pages.xml')).text();
+  expect(pages).not.toContain('/guides');
+  expect(await (await request.get('/llms.txt')).text()).not.toContain('/guides');
+});
+
 test('pricing has SoftwareApplication with real offers; sitemap index has lastmod; new pages listed', async ({ page, request }) => {
   await page.goto('/pricing');
   const app = (await ld(page)).find((x) => x['@type'] === 'SoftwareApplication') as { offers?: { price: string }[] } | undefined;
