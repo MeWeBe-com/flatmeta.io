@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { pool } from '../src/db/client.js';
-import { closeRedis, subscriber } from '../src/lib/redis.js';
+import { eq } from 'drizzle-orm';
+import { db, pool, schema } from '../src/db/client.js';
+import { closeRedis, redis, subscriber } from '../src/lib/redis.js';
+import { boardKeyFor, top } from '../src/game/leaderboards.js';
 import { LIVE_CHANNEL, publishActivity } from '../src/game/activity.js';
 import { isInternalAccount } from '../src/lib/internal-accounts.js';
 import type { App } from '../src/app.js';
@@ -54,5 +56,31 @@ describe('internal accounts', () => {
     const actors = (res.json() as { activity: { actorUserId: string | null }[] }).activity.map((a) => a.actorUserId);
     expect(actors).toContain(customer.user.id);
     for (const u of [qa, staff, admin]) expect(actors).not.toContain(u.user.id);
+  });
+
+  it('XP boards (and the explorers count) leave out staff and QA accounts (0028)', async () => {
+    const tag = randomUUID().slice(0, 8);
+    const qa = await login(`flatmeta-qa-${tag}@euploading.com`);
+    const admin = await login(`admin2-${tag}@test.dev`, 'admin');
+    const customer = await login(`fan2-${tag}@test.dev`);
+    // Highest XP in the table so all three would be in the top 100.
+    for (const u of [qa, admin, customer]) await db.update(schema.users).set({ xp: 9_000_000 }).where(eq(schema.users.id, u.user.id));
+    await redis.del(boardKeyFor('xp'));
+    const ids = (await top('xp', { limit: 100 })).rows.map((r) => r.user?.id);
+    expect(ids).toContain(customer.user.id);
+    for (const u of [qa, admin]) expect(ids).not.toContain(u.user.id);
+    const res = await app.inject({ url: '/v1/leaderboards/xp' });
+    expect(res.statusCode).toBe(200);
+    expect(JSON.stringify(res.json())).not.toContain(qa.user.id);
+    // Explorers: a new QA or staff account does not raise the count; a new customer does.
+    const explorers = async () => (await app.inject({ url: '/v1/world/stats' })).json().explorers as number;
+    const before = await explorers();
+    await login(`flatmeta-qa-x${tag}@euploading.com`);
+    await login(`staff2-${tag}@test.dev`, 'moderator');
+    expect(await explorers()).toBe(before);
+    await login(`fan3-${tag}@test.dev`);
+    expect(await explorers()).toBe(before + 1);
+    for (const u of [qa, admin, customer]) await db.update(schema.users).set({ xp: 0 }).where(eq(schema.users.id, u.user.id));
+    await redis.del(boardKeyFor('xp'));
   });
 });

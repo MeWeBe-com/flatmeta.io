@@ -2,6 +2,7 @@ import { and, desc, eq, gte, inArray, isNotNull, sql } from 'drizzle-orm';
 import { db, schema } from '../db/client.js';
 import { key, redis } from '../lib/redis.js';
 import { weekKey } from './dates.js';
+import { isInternalAccount } from '../lib/internal-accounts.js';
 
 export type Board = 'xp' | 'xp-week' | 'xp-country' | 'cells-country' | 'plots-loved';
 export const BOARDS: Board[] = ['xp', 'xp-week', 'xp-country', 'cells-country', 'plots-loved'];
@@ -82,13 +83,14 @@ export async function top(board: Board, opts: { country?: string; limit?: number
   } else {
     const users = ids.length
       ? await db
-          .select({ id: schema.users.id, username: schema.users.username, displayName: schema.users.displayName, avatarUrl: schema.users.avatarUrl, level: schema.users.level, homeCountry: schema.users.homeCountry, bannedAt: schema.users.bannedAt })
+          .select({ id: schema.users.id, username: schema.users.username, displayName: schema.users.displayName, avatarUrl: schema.users.avatarUrl, level: schema.users.level, homeCountry: schema.users.homeCountry, bannedAt: schema.users.bannedAt, email: schema.users.email, role: schema.users.role })
           .from(schema.users)
           .where(inArray(schema.users.id, ids))
       : [];
-    const byId = new Map(users.filter((u) => !u.bannedAt).map((u) => [u.id, u]));
+    // Staff and QA accounts keep their XP but are not shown on public boards (same rule as the Live feed, c3de548).
+    const byId = new Map(users.filter((u) => !u.bannedAt && !isInternalAccount(u)).map((u) => [u.id, u]));
     rows = entries.filter((e) => byId.has(e.id)).map((e, i) => {
-      const { bannedAt: _b, ...user } = byId.get(e.id)!;
+      const { bannedAt: _b, email: _e, role: _r, ...user } = byId.get(e.id)!;
       return { rank: i + 1, score: e.score, user };
     });
   }

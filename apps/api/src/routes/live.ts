@@ -20,7 +20,8 @@ export default async function liveRoutes(app: App) {
           cells: sql<number>`coalesce(sum(${P.cellCount}) filter (where ${P.status} = 'active'), 0)::int`,
         })
         .from(P),
-      db.select({ n: sql<number>`count(*)::int` }).from(schema.users),
+      // Explorers counts public accounts only: staff and QA accounts are left out (same rule as the Live feed).
+      db.select({ n: sql<number>`count(*)::int` }).from(schema.users).where(sql`${schema.users.bannedAt} is null and not ${internalUserSql(schema.users)}`),
       db.select({ n: sql<number>`count(*) filter (where ${schema.countries.plotCount} > 0 or ${schema.countries.showcaseCount} > 0)::int` }).from(schema.countries),
     ]);
     return { online: await onlineCount(), plots: plots?.active ?? 0, showcase: plots?.showcase ?? 0, cells: plots?.cells ?? 0, explorers: users?.n ?? 0, countries: countries?.n ?? 0 };
