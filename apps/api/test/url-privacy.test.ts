@@ -38,6 +38,20 @@ describe('no email address in a URL', () => {
     expect(res.body).not.toContain('ann@example.com');
   });
 
+  it('public search and Ask FlatMeta take the term in a POST body too, with the same answer as GET (11 Dec 2026)', async () => {
+    const get = await app.inject({ url: '/v1/search?q=london&limit=5' });
+    const post = await app.inject({ method: 'POST', url: '/v1/search', payload: { q: 'london', limit: 5 } });
+    expect(post.statusCode).toBe(200);
+    expect(post.json()).toEqual(get.json());
+    const byMail = await app.inject({ method: 'POST', url: '/v1/search', payload: { q: 'info@example.com' } });
+    expect(byMail.statusCode).toBe(200);
+    const ask = await app.inject({ method: 'POST', url: '/v1/ask', payload: { q: 'who owns info@example.com?' } });
+    expect(ask.statusCode).toBe(200);
+    expect(ask.json()).toMatchObject({ query: 'who owns info@example.com?', provider: expect.any(String) });
+    expect((await app.inject({ method: 'POST', url: '/v1/ask', payload: { q: 'x' } })).statusCode).toBe(400); // same limits as GET
+    expect((await app.inject({ url: '/v1/search?q=info%40example.com' })).json().error.code).toBe('email_in_url');
+  });
+
   it('admin user search takes the term in a POST body; GET no longer takes a search term', async () => {
     const admin = await login(undefined, 'admin');
     const target = await login(`find-me-${randomUUID().slice(0, 8)}@test.dev`);

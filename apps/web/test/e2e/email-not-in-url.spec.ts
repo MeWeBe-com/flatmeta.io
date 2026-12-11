@@ -53,6 +53,18 @@ test('sign-in, password sign-in and forgot password keep the address out of ever
   expect(leaks()).toEqual([]);
 });
 
+test('the map search sends a typed email address in the request body, not the URL', async ({ page }) => {
+  const leaks = recordUrls(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Search places/ }).click();
+  const posted = (path: string) => page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith(`/api/v1/${path}`) && (r.postData() ?? '').includes('info@example.com'));
+  const both = Promise.all([posted('search'), posted('ask')]);
+  await page.getByRole('dialog', { name: 'Search' }).getByRole('textbox', { name: 'Search' }).fill('who owns info@example.com?');
+  await both;
+  await expect(page.getByRole('region', { name: 'Ask FlatMeta answer' })).toBeVisible({ timeout: 15_000 });
+  expect(leaks()).toEqual([]);
+});
+
 test('admin user search sends the address in a POST body, not the URL', async ({ page }) => {
   const { devCode } = (await (await page.request.post('/api/v1/auth/request-code', { data: { email: 'admin@flatmeta.io' } })).json()) as { devCode?: string };
   test.skip(!devCode, 'needs on-screen sign-in codes');

@@ -97,6 +97,21 @@ export default async function searchRoutes(app: App) {
     async (req) => runSearch(req.query.q, req.query.ai, req.query.limit),
   );
 
+  // The same search with the term in the body: the search box uses it when the term looks like an email address, so
+  // the address stays out of URLs and logs (10 Dec 2026, privacy).
+  app.post(
+    '/v1/search',
+    {
+      config: { rateLimit: { max: 60, timeWindow: '1 minute' } },
+      schema: {
+        tags: ['search'],
+        summary: 'Unified search with the term in the request body (same answer as GET /v1/search)',
+        body: z.object({ q: z.string().min(1).max(200), ai: z.boolean().default(false), limit: z.number().int().min(1).max(30).default(8) }),
+      },
+    },
+    async (req) => runSearch(req.body.q, req.body.ai, req.body.limit),
+  );
+
   app.get(
     '/v1/geocode',
     { schema: { tags: ['search'], summary: 'Geocode a place name', querystring: z.object({ q: z.string().min(2).max(120) }) } },

@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Building2, Globe2, MapPin, Search, Sparkles, User, X, Store } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, post } from '@/lib/api';
+import { hasEmail } from '@/lib/url-privacy';
 import { flag } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import type { Org, Plot, PublicUser, Region } from '@/lib/types';
@@ -45,9 +46,13 @@ export function SearchPalette({ open, onClose, onFlyTo, onPlot }: { open: boolea
     const tm = setTimeout(async () => {
       setLoading(true);
       try {
+        const term = q.trim();
+        type Answer = { answer: string; provider: string; plots: Plot[] };
+        // A term that holds an email address goes in the request body, never the URL (URLs end up in server logs).
+        const inBody = hasEmail(term);
         const [r, a] = await Promise.all([
-          api<Results>(`/search?q=${encodeURIComponent(q.trim())}&ai=${useAi ? 1 : 0}`),
-          looksLikeQuestion ? api<{ answer: string; provider: string; plots: Plot[] }>(`/ask?q=${encodeURIComponent(q.trim())}`).catch(() => null) : Promise.resolve(null),
+          inBody ? post<Results>('/search', { q: term, ai: useAi }) : api<Results>(`/search?q=${encodeURIComponent(term)}&ai=${useAi ? 1 : 0}`),
+          looksLikeQuestion ? (inBody ? post<Answer>('/ask', { q: term }) : api<Answer>(`/ask?q=${encodeURIComponent(term)}`)).catch(() => null) : Promise.resolve(null),
         ]);
         setRes(r);
         setAnswer(a);
