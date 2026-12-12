@@ -38,6 +38,20 @@ describe('GL7 landing and comparison pages', () => {
     expect(lb.intro.startsWith('People now ask AI assistants as well as Google where to eat, shop and book.')).toBe(true);
     expect(lb.intro).not.toContain('than ever');
   });
+  it('the Google Business Profile comparison makes no MCP or ranking overclaim (site fixes 12 Dec 2026, fix 3)', () => {
+    const gbp = COMPARE_PAGES.find((c) => c.slug === 'google-business-profile')!;
+    const text = [gbp.summary, gbp.verdict, ...gbp.faq.map((f) => f.a)].join(' ');
+    expect(text).not.toContain('read through our MCP server');
+    expect(text).not.toContain('reach in AI assistants outside Google');
+    expect(gbp.summary).toContain('with schema.org data that search engines can read and an MCP server for AI tools that use it.');
+    expect(gbp.verdict).toContain('a page AI tools can read through our open MCP server.');
+    const ranking = gbp.faq.find((f) => f.q === 'Will FlatMeta hurt my Google ranking?')!;
+    expect(ranking.a.startsWith("It shouldn't. FlatMeta is a separate site that links to yours, and no one outside Google can promise how Google ranks pages.")).toBe(true);
+    for (const f of gbp.faq) expect(f.a).not.toMatch(/^No\./);
+    // The FAQPage JSON-LD is built from the same answers.
+    const ld = faqJsonLd(gbp.faq) as { mainEntity: { acceptedAnswer: { text: string } }[] };
+    expect(ld.mainEntity.map((e) => e.acceptedAnswer.text)).toEqual(gbp.faq.map((f) => f.a));
+  });
   it('comparisons are fair: every row states both sides', () => {
     for (const c of COMPARE_PAGES) for (const r of c.rows) expect(r.flatmeta && r.other, `${c.slug}: ${r.label}`).toBeTruthy();
   });
