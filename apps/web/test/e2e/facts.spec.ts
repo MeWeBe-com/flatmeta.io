@@ -6,6 +6,13 @@ test('facts page and site search JSON-LD', async ({ page, request }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'FlatMeta facts' })).toBeVisible();
   await expect(page.getByText('shared world map where people, businesses and brands own land').first()).toBeVisible();
   await expect(page.getByText(/Not a VR world, not an NFT/)).toBeVisible();
+  // 12 Dec report fix 2: every live counter says exactly what it counts, with the date and the total plot figure.
+  const numbers = page.getByRole('region', { name: 'Live numbers' });
+  for (const label of ['Plots claimed by people and businesses', 'Company plots reserved', 'Countries with land', 'Registered explorers']) {
+    await expect(numbers.getByText(label, { exact: true })).toBeVisible();
+  }
+  await expect(page.getByTestId('facts-as-of')).toContainText(/Figures as of \d{4}-\d{2}-\d{2}, updated every hour\. Plots on the map in total \(claimed plus reserved company plots\): [\d,]+\./);
+  for (const old of ['Plots owned', 'Explorers']) await expect(numbers.getByText(old, { exact: true })).toHaveCount(0);
   const html = await (await request.get('/')).text();
   const blocks = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/gs)].map((m) => JSON.parse(m[1]!.replace(/\\u003c/g, '<')));
   const site = blocks.find((b) => b['@type'] === 'WebSite');

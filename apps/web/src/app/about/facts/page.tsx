@@ -53,21 +53,28 @@ export default async function FactsPage() {
       <article id="main" className="max-w-3xl space-y-8">
         <header className="space-y-2">
           <h1 className="text-4xl font-bold">FlatMeta facts</h1>
-          <p className="muted">Short facts you can quote. Numbers are live (updated {updated}).</p>
+          <p className="muted">Short facts you can quote, with live numbers below.</p>
         </header>
         {s && (
-          <section aria-label="Live numbers" className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {[
-              ['Plots owned', s.plots],
-              ['Company plots', s.showcase],
-              ['Countries with land', s.countries],
-              ['Explorers', s.explorers],
-            ].map(([label, n]) => (
-              <div key={label} className="surface p-4">
-                <div className="text-2xl font-bold tabular-nums">{Number(n).toLocaleString('en')}</div>
-                <div className="text-xs muted">{label}</div>
-              </div>
-            ))}
+          <section aria-label="Live numbers" className="space-y-2">
+            {/* 12 Dec report fix 2: each label says exactly what the API counts (routes/live.ts /v1/world/stats). */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {[
+                ['Plots claimed by people and businesses', s.plots],
+                ['Company plots reserved', s.showcase],
+                ['Countries with land', s.countries],
+                ['Registered explorers', s.explorers],
+              ].map(([label, n]) => (
+                <div key={label} className="surface p-4">
+                  <div className="text-2xl font-bold tabular-nums">{Number(n).toLocaleString('en')}</div>
+                  <div className="text-xs muted">{label}</div>
+                </div>
+              ))}
+            </div>
+            <p className="text-sm muted" data-testid="facts-as-of">
+              Figures as of {updated}, updated every hour. Plots on the map in total (claimed plus reserved company plots):{' '}
+              {(s.plots + s.showcase).toLocaleString('en')}.
+            </p>
           </section>
         )}
         <dl className="space-y-4">

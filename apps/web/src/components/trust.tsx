@@ -17,10 +17,10 @@ export async function TrustStats() {
   const s = await serverApi<Stats>('/world/stats', { auth: false, revalidate: 300 }).catch(() => null);
   if (!s) return null;
   const items = [
-    { n: s.showcase, label: 'company pages reserved next to real headquarters' },
+    { n: s.showcase, label: 'company plots reserved next to real headquarters' },
     // 0008: "1 plot made by people" told buyers nobody is here; the line appears once there are enough to help.
-    { n: s.plots >= MIN_PEOPLE_PLOTS_SHOWN ? s.plots : 0, label: 'plots made by people' },
-    { n: s.countries, label: 'countries on the map' },
+    { n: s.plots >= MIN_PEOPLE_PLOTS_SHOWN ? s.plots : 0, label: 'plots claimed by people and businesses' },
+    { n: s.countries, label: 'countries with land' },
   ].filter((i) => i.n > 0);
   return (
     <section aria-label="FlatMeta in numbers" className={`grid gap-3 ${items.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`} data-testid="trust-stats">
