@@ -52,6 +52,17 @@ describe('GL7 landing and comparison pages', () => {
     const ld = faqJsonLd(gbp.faq) as { mainEntity: { acceptedAnswer: { text: string } }[] };
     expect(ld.mainEntity.map((e) => e.acceptedAnswer.text)).toEqual(gbp.faq.map((f) => f.a));
   });
+  it('the Google Business Profile comparison description and table drop "AI assistants" (site fixes 13 Dec 2026, fix 2)', () => {
+    const gbp = COMPARE_PAGES.find((c) => c.slug === 'google-business-profile')!;
+    expect(gbp.description).toBe(
+      'Google Business Profile puts you in Google Search and Maps. FlatMeta adds a page you design on a world map people explore, readable by search engines and AI tools. How they differ and why most businesses use both.',
+    );
+    const where = gbp.rows.find((r) => r.label === 'Where people see you')!;
+    expect(where.flatmeta).toBe('The FlatMeta world map and your page’s own link; AI tools can read it through our API and MCP server');
+    const all = JSON.stringify(gbp);
+    expect(all).not.toContain('built for AI assistants');
+    expect(all).not.toContain('link, AI assistants');
+  });
   it('comparisons are fair: every row states both sides', () => {
     for (const c of COMPARE_PAGES) for (const r of c.rows) expect(r.flatmeta && r.other, `${c.slug}: ${r.label}`).toBeTruthy();
   });

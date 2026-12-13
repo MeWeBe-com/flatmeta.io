@@ -109,11 +109,11 @@ export const COMPARE_PAGES: Compare[] = [
     slug: 'google-business-profile',
     other: 'Google Business Profile',
     title: 'FlatMeta vs Google Business Profile: do you need both?',
-    description: 'Google Business Profile puts you in Google Search and Maps. FlatMeta adds a designed page on a world map people explore, built for AI assistants. How they differ and why most businesses use both.',
+    description: 'Google Business Profile puts you in Google Search and Maps. FlatMeta adds a page you design on a world map people explore, readable by search engines and AI tools. How they differ and why most businesses use both.',
     summary: 'Google Business Profile is the free listing behind your business in Google Search and Google Maps, and every local business should have one. FlatMeta is not a replacement: it is a designed page on a world map people explore for fun, with schema.org data that search engines can read and an MCP server for AI tools that use it.',
     rows: [
       { label: 'Price', flatmeta: 'First land and verified badge free; Business plan for hours, offers and tools', other: 'Free' },
-      { label: 'Where people see you', flatmeta: 'The FlatMeta world map, your page’s own link, AI assistants', other: 'Google Search and Google Maps' },
+      { label: 'Where people see you', flatmeta: 'The FlatMeta world map and your page’s own link; AI tools can read it through our API and MCP server', other: 'Google Search and Google Maps' },
       { label: 'Design', flatmeta: 'Your own cover, story, gallery and optional custom HTML', other: 'A standard listing layout' },
       { label: 'AI agents', flatmeta: 'Open MCP server and llms.txt; agents can search and read your page', other: 'Used by Google’s own products' },
       { label: 'Reviews', flatmeta: 'Likes and a guestbook', other: 'Google reviews' },
