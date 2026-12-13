@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ORG_ID, breadcrumbJsonLd, organizationJsonLd, siteTitle } from '../../src/lib/seo';
-import { SITE_URL } from '../../src/lib/config';
+import { CONTACT_EMAIL, SITE_URL } from '../../src/lib/config';
 
 /** S4: one FlatMeta per title, one Organization node site-wide, breadcrumbs from FlatMeta to the page. */
 describe('site-wide SEO', () => {
@@ -16,6 +16,12 @@ describe('site-wide SEO', () => {
     expect(ORG_ID).toBe(`${SITE_URL}/#organization`);
     expect(o.url).toBe(SITE_URL);
     expect(o.logo.url).toMatch(/icon-512\.png$/);
+  });
+  it('the Organization node names the operator by its legal name, with the contact email (13 Dec report fix 4)', () => {
+    const o = organizationJsonLd();
+    expect(o.email).toBe(CONTACT_EMAIL);
+    expect(o.parentOrganization.legalName).toBe('MeWeBe Limited');
+    expect(o.parentOrganization.email).toBe(CONTACT_EMAIL);
   });
   it('breadcrumbs start at FlatMeta and end at the page, numbered from 1', () => {
     const b = breadcrumbJsonLd([{ name: 'Companies', path: '/brands' }, { name: 'France', path: '/brands/fr' }]);

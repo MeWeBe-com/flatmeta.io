@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { COMPANY_NAME, SAME_AS, SITE_URL } from './config';
+import { COMPANY_NAME, CONTACT_EMAIL, SAME_AS, SITE_URL } from './config';
 import type { Plot } from './types';
 import { t as tr } from './i18n';
 
@@ -186,6 +186,8 @@ export function plotJsonLd(p: Plot) {
 
 /** S4: the one FlatMeta Organization node, on every page (layout); other nodes point at it by `@id`. */
 export const ORG_ID = `${SITE_URL}/#organization`;
+/** The registered company that runs FlatMeta (footer: Company No. 13864849, England & Wales). */
+export const COMPANY_LEGAL_NAME = 'MeWeBe Limited';
 export function organizationJsonLd() {
   return {
     '@context': 'https://schema.org',
@@ -196,7 +198,9 @@ export function organizationJsonLd() {
     logo: { '@type': 'ImageObject', url: `${SITE_URL}/icons/icon-512.png`, width: 512, height: 512 },
     description: 'A shared world map where people, businesses and brands own land.',
     ...(SAME_AS.length ? { sameAs: SAME_AS } : {}),
-    parentOrganization: { '@type': 'Organization', name: COMPANY_NAME },
+    email: CONTACT_EMAIL,
+    // 13 Dec report fix 4: the operator's legal name and contact, as in the footer and on /about/facts.
+    parentOrganization: { '@type': 'Organization', name: COMPANY_NAME, legalName: COMPANY_LEGAL_NAME, email: CONTACT_EMAIL },
   };
 }
 

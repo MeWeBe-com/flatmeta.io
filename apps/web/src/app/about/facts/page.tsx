@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PageShell } from '@/components/site-chrome';
 import { API_INTERNAL_URL } from '@/lib/internal';
-import { API_DOCS_URL, MCP_URL, SITE_HOST, SITE_URL } from '@/lib/config';
-import { Breadcrumbs, JsonLd, ORG_ID, siteTitle, withSocial } from '@/lib/seo';
+import { API_DOCS_URL, CONTACT_EMAIL, MCP_URL, SITE_HOST, SITE_URL } from '@/lib/config';
+import { Breadcrumbs, COMPANY_LEGAL_NAME, JsonLd, ORG_ID, siteTitle, withSocial } from '@/lib/seo';
 
 export const metadata: Metadata = withSocial({
   title: siteTitle('FlatMeta facts'),
@@ -31,7 +31,8 @@ const FACTS: [string, string][] = [
   ['Prices', 'Free to start. Plus, Business and Brand subscriptions, and one-time land, boosts and design packs. Current prices are on the pricing page.'],
   ['For AI assistants and agents', 'A REST API with OpenAPI, an MCP server, and llms.txt. Agents can search, find nearby places and claim land; paid land always goes through a checkout link for the person.'],
   ['Data sources', 'Company facts (name, website, headquarters) come from Wikidata (CC0). Plot content is written by its owners. Map tiles: OpenFreeMap (OpenStreetMap data).'],
-  ['Operator', 'FlatMeta is made by MeWeBe.'],
+  // 13 Dec report fix 4: the company details in the body, not only in the footer.
+  ['Operator', `FlatMeta is made by ${COMPANY_LEGAL_NAME} (company no. 13864849, registered in England and Wales), 167-169 Great Portland Street, London W1W 5PF. Contact: ${CONTACT_EMAIL}.`],
 ];
 
 export default async function FactsPage() {

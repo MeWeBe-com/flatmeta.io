@@ -13,6 +13,10 @@ test('facts page and site search JSON-LD', async ({ page, request }) => {
   }
   await expect(page.getByTestId('facts-as-of')).toContainText(/Figures as of \d{4}-\d{2}-\d{2}, updated every hour\. Plots on the map in total \(claimed plus reserved company plots\): [\d,]+\./);
   for (const old of ['Plots owned', 'Explorers']) await expect(numbers.getByText(old, { exact: true })).toHaveCount(0);
+  // 13 Dec report fix 4: company details in the body, once.
+  const operator =
+    'FlatMeta is made by MeWeBe Limited (company no. 13864849, registered in England and Wales), 167-169 Great Portland Street, London W1W 5PF. Contact: hello@flatmeta.io.';
+  await expect(page.locator('#main').getByText(operator, { exact: true })).toHaveCount(1);
   const html = await (await request.get('/')).text();
   const blocks = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>(.*?)<\/script>/gs)].map((m) => JSON.parse(m[1]!.replace(/\\u003c/g, '<')));
   const site = blocks.find((b) => b['@type'] === 'WebSite');
