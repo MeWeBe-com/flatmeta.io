@@ -45,7 +45,7 @@ export default async function RegionPage({ params }: Params) {
           flag={r.flag}
           kicker={r.tier === 'S' ? 'Icon city' : 'City'}
           title={r.name}
-          intro={`The living map of ${r.name}: claim a plot, design it with AI, and climb the city leaderboard.`}
+          intro={`The living map of ${r.name}: claim a plot, design it with the Plot Designer, and climb the city leaderboard.`}
           stats={[{ label: 'plots', value: r.plots }, { label: 'showcase', value: r.showcase }, { label: 'cells owned', value: r.cells }]}
           mapHref={`/?at=${r.lat},${r.lng},13`}
           bg={d.showcase[0]?.coverImageUrl}
