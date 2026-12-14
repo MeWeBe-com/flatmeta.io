@@ -73,3 +73,12 @@ test('14 Dec fix 3: /business makes no unsourced AI trend claim or recommendatio
   expect(html).toContain('People now ask AI assistants as well as Google where to eat, shop and book.');
   expect(html).toContain('available to AI tools through our API and MCP server');
 });
+
+test('14 Dec fix 4: /business has a descriptive title in <title>, og:title and twitter:title', async ({ page }) => {
+  const want = 'FlatMeta for Business: verified map pages for shops & brands';
+  await page.goto('/business');
+  await expect(page).toHaveTitle(want);
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', want);
+  await expect(page.locator('meta[name="twitter:title"]')).toHaveAttribute('content', want);
+  await expect(page.locator('h1')).toHaveCount(1);
+});

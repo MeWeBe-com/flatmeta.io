@@ -16,7 +16,7 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = withSocial({
   alternates: { canonical: '/business' },
-  title: siteTitle('FlatMeta for business and brands'),
+  title: siteTitle('FlatMeta for Business: verified map pages for shops & brands'),
   description: 'Be the place people and AI agents find on the map. A beautiful, verified business plot with offers, hours and leads, and showcase landmarks for brands.',
 });
 
