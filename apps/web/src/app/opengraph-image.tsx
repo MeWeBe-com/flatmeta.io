@@ -16,7 +16,7 @@ export default function Image() {
         <div style={{ position: 'absolute', left: 80, right: 80, top: 0, bottom: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
           <div style={{ display: 'flex', fontSize: 30, fontWeight: 700, color: '#2DE2C4', letterSpacing: 4 }}>FLATMETA</div>
           <div style={{ display: 'flex', fontSize: 84, fontWeight: 800, lineHeight: 1.05, marginTop: 16 }}>Claim your corner of the world map</div>
-          <div style={{ display: 'flex', fontSize: 34, opacity: 0.85, marginTop: 24 }}>Free land · design it with AI · meet explorers nearby</div>
+          <div style={{ display: 'flex', fontSize: 34, opacity: 0.85, marginTop: 24 }}>Free land · design it your way · meet explorers nearby</div>
         </div>
       </div>
     ),
