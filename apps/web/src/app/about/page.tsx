@@ -4,7 +4,7 @@ import { PageShell } from '@/components/site-chrome';
 import { Breadcrumbs, siteTitle, withSocial } from '@/lib/seo';
 import { API_DOCS_URL, MCP_URL } from '@/lib/config';
 
-export const metadata: Metadata = withSocial({ title: siteTitle('About FlatMeta'), description: 'How FlatMeta works: claim plots of the real world, design them with AI, play, and get found.', alternates: { canonical: '/about' } });
+export const metadata: Metadata = withSocial({ title: siteTitle('About FlatMeta'), description: 'How FlatMeta works: claim plots of the real world, design them with the Plot Designer, play, and get found.', alternates: { canonical: '/about' } });
 
 const STEPS = [
   ['Explore', 'Spin the globe. Every glowing tile is a plot: explorers, creators, local businesses and showcase brands. Zoom in to see their art.'],
