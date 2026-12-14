@@ -75,7 +75,7 @@ export function faqItems(o: { claimFree: boolean }): { q: string; a: string }[] 
     },
     {
       q: 'What does a business get?',
-      a: 'A verified page on the world map at your real location: logo, cover, description, hours, offers, contact and booking links, an "Open now" marker and visit analytics. Every page is structured data in our sitemaps and readable by AI assistants through our MCP server.',
+      a: 'A verified page on the world map at your real location: logo, cover, description, hours, offers, contact and booking links, an "Open now" marker and visit analytics. Every page is structured data in our sitemaps and available to AI tools through our MCP server.',
     },
     {
       q: 'Our company already has a plot. What does that mean?',

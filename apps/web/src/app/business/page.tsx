@@ -23,7 +23,7 @@ export const metadata: Metadata = withSocial({
 const FEATURES = [
   { icon: MapPinned, title: 'Your spot on the living map', body: 'A glowing plot on the exact block where your customers are, visible from the globe down to the street.' },
   { icon: Sparkles, title: 'Designed in a minute', body: 'Describe your place; the Plot Designer drafts the copy and original artwork. Three options, one click.' },
-  { icon: Bot, title: 'Readable by AI agents', body: 'Every plot is clean, structured data (schema.org LocalBusiness) and available over our MCP server, so assistants can recommend you.' },
+  { icon: Bot, title: 'Readable by AI agents', body: 'Every plot is clean, structured data (schema.org LocalBusiness) and available over our MCP server for AI tools that use it.' },
   { icon: Clock, title: 'Hours, offers and "Open now"', body: 'Opening hours, a live open/closed badge, booking links and a featured offer that changes when you want.' },
   { icon: BadgeCheck, title: 'Verified badge, free', body: 'Prove you work there with an email at your domain or one DNS record, and a verified badge shows on your plot, your organisation page and everywhere you appear. Free on every plan; paying never verifies.' },
   { icon: Megaphone, title: 'Spotlight and Beacons', body: 'Glow brighter on the map and appear first in your city and country when it matters most.' },
@@ -45,7 +45,7 @@ export default async function BusinessPage() {
         <section className="text-center max-w-3xl mx-auto pt-6">
           <span className="chip chip-teal">For local businesses &amp; brands</span>
           <h1 className="text-4xl md:text-6xl font-bold mt-4">Be the place people <span className="text-gradient">and AI</span> find on the map</h1>
-          <p className="muted text-lg mt-4">More people ask AI assistants for local recommendations every month. FlatMeta gives your business a beautiful, verified home on a playful world map, built as structured data that search engines and AI agents read.</p>
+          <p className="muted text-lg mt-4">People now ask AI assistants as well as Google where to eat, shop and book. FlatMeta gives your business a beautiful, verified home on a playful world map, published as schema.org data that search engines can read and available to AI tools through our API and MCP server.</p>
           <div className="flex flex-wrap justify-center gap-3 mt-8">
             <Link href="/pricing" className="btn-primary btn-lg">See Business plans</Link>
             <Link href="/?claim" className="btn-ghost btn-lg">Claim your spot</Link>

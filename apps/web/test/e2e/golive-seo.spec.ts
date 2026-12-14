@@ -61,3 +61,15 @@ test('GL3z: email addresses in the HTML sit inside email_off markers (Cloudflare
     expect(html, path).toContain('<!--email_off-->');
   }
 });
+
+test('14 Dec fix 3: /business makes no unsourced AI trend claim or recommendation promise', async ({ request }) => {
+  for (const path of ['/business', '/pricing']) {
+    const html = await (await request.get(path)).text();
+    for (const gone of ['local recommendations every month', 'so assistants can recommend you', 'readable by AI assistants']) {
+      expect(html, `${path}: ${gone}`).not.toContain(gone);
+    }
+  }
+  const html = await (await request.get('/business')).text();
+  expect(html).toContain('People now ask AI assistants as well as Google where to eat, shop and book.');
+  expect(html).toContain('available to AI tools through our API and MCP server');
+});
