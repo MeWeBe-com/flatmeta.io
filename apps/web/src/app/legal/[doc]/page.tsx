@@ -1,5 +1,6 @@
 import { EmailText } from '@/components/email-text';
 import type { Metadata } from 'next';
+import { withSocial } from '@/lib/seo';
 import { COMPANY_COUNTRY, COMPANY_NAME, CONTACT_EMAIL, FREE_LAND_CELLS, GA_ID, PAID_CHECKOUT, PLAUSIBLE_DOMAIN, SITE_HOST } from '@/lib/config';
 import { CookieSettingsButton } from '@/components/cookie-notice';
 import { notFound } from 'next/navigation';
@@ -16,9 +17,10 @@ const LAND_TERMS = PAID_CHECKOUT
   : `At launch, payments are not open yet: each verified account (and each organisation) may claim up to ${FREE_LAND_CELLS} squares of land for free. When paid land opens, land you already hold stays yours, and new land is a one-time purchase priced per cell by zone, shown before you pay.`;
 
 type Section = [heading: string, paragraphs: string[]];
-const DOCS: Record<string, { title: string; intro: string; sections: Section[] }> = {
+const DOCS: Record<string, { title: string; description: string; intro: string; sections: Section[] }> = {
   terms: {
     title: 'Terms of Service',
+    description: 'The terms for using FlatMeta: accounts, claiming land, plans and prices, showcase plots, your content and moderation.',
     intro: `These terms apply when you use FlatMeta (${SITE_HOST}, its apps, API and MCP server), run by ${COMPANY} ("we"). By using FlatMeta you agree to them.`,
     sections: [
       ['1. What FlatMeta is', ['FlatMeta is a shared world map where you can claim plots made of grid cells, decorate them with images, text and links, and take part in a game (XP, quests, badges, leaderboards).', 'A plot is a licence to display your content on a part of our map. It is not ownership of any real place, not real estate, and not a financial product, token or investment. Plots have no cash value and cannot be redeemed for money.']],
@@ -35,6 +37,7 @@ const DOCS: Record<string, { title: string; intro: string; sections: Section[] }
   },
   privacy: {
     title: 'Privacy Policy',
+    description: 'What FlatMeta collects when you use it, why, who sees it, how long it is kept, and the rights you have over your data.',
     intro: `This explains what ${COMPANY} ("we") collects when you use FlatMeta, why, and your choices. Contact: ${CONTACT}.`,
     sections: [
       ['What we collect', ['Account: email, username, display name, avatar, bio, home country, organisation memberships.', 'Activity: plots and their content, likes, waves, follows, guestbook notes, quests, XP and achievements, reports.', 'Payments: handled by Stripe. We receive customer, subscription and payment IDs and amounts, never full card details.', 'Technical: IP address, device and browser information and logs, used for security, abuse prevention and rate limiting. We store your session in a secure cookie.', 'Location: to start the map near you we use the approximate, city-level location our network provider (Cloudflare) derives from your connection. It is used for that page load only and not stored. We ask for your precise location only if you press “Locate me” or accept “Start where you are?”; it stays on your device. If you are signed in, we save your last position on the map so you start there next time.']],
@@ -49,6 +52,7 @@ const DOCS: Record<string, { title: string; intro: string; sections: Section[] }
   },
   refunds: {
     title: 'Payments & Refunds',
+    description: 'How FlatMeta payments, cancellations and refunds work for land, plans, boosts, design packs and Landmark claims.',
     intro: 'How payments, cancellations and refunds work on FlatMeta.',
     sections: [
       ['Land', ['Land is a one-time purchase shown with its price before checkout. If your payment completes but the land was taken in the meantime, you are refunded automatically in full.', 'You can ask for a refund within 14 days of buying land if you have not published content on it. After that, land purchases are final, except where the law gives you more rights.']],
@@ -68,7 +72,9 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { doc } = await params;
-  return { title: DOCS[doc]?.title ?? 'Legal', alternates: { canonical: `/legal/${doc}` } };
+  const d = DOCS[doc];
+  if (!d) return { title: 'Legal' };
+  return withSocial({ title: d.title, description: d.description, alternates: { canonical: `/legal/${doc}` } });
 }
 
 export default async function LegalPage({ params }: Params) {

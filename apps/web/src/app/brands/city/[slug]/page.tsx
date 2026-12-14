@@ -16,13 +16,16 @@ async function findCity(slug: string) {
   return city && city.count >= 3 ? city : null;
 }
 
+const CITY_STATES = new Set(['Singapore', 'Hong Kong', 'Luxembourg', 'Monaco']);
+
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { slug } = await params;
   const page = Math.max(1, Math.min(500, Number((await searchParams).page) || 1));
   const city = await findCity(slug);
   if (!city) return { title: 'Not found' };
   return withSocial({
-    title: siteTitle(`Companies in ${city.name} on FlatMeta${page > 1 ? ` · page ${page}` : ''}`),
+    // A city-state also has a country page (/brands/sg), so its city page needs its own title.
+    title: siteTitle(`${CITY_STATES.has(city.name) ? `${city.name} city company map` : `Companies in ${city.name}`} on FlatMeta${page > 1 ? ` · page ${page}` : ''}`),
     description: `${city.count} companies headquartered in or near ${city.name} have land reserved next to their headquarters on the FlatMeta world map. Each plot is unclaimed until the company verifies it.`,
     // Like /brands/<cc>: each page of the list is its own canonical URL; the search box (?q=) is not.
     alternates: { canonical: `${SITE_URL}/brands/city/${city.slug}${page > 1 ? `?page=${page}` : ''}` },

@@ -1,0 +1,4 @@
+Contact: mailto:mewebe.com@gmail.com
+Expires: 2027-12-14T00:00:00.000Z
+Canonical: https://flatmeta.io/.well-known/security.txt
+Preferred-Languages: en

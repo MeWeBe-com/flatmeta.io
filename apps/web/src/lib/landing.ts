@@ -138,7 +138,7 @@ export const COMPARE_PAGES: Compare[] = [
       { label: 'Short link', flatmeta: `${SITE_HOST}/@you`, other: 'linktr.ee/you' },
     ],
     verdict: 'If you only need a list of links, Linktree does that well. If you want a page that people can also discover on a map, FlatMeta adds that, and the first land is free.',
-    faq: [{ q: 'Can I use both?', a: 'Yes. Many people put their FlatMeta link in their Linktree, or the other way round.' }],
+    faq: [{ q: 'Can I use both?', a: 'Yes. You can put your FlatMeta link in your Linktree, or your Linktree link on your FlatMeta page.' }],
   },
   {
     slug: 'earth2',
