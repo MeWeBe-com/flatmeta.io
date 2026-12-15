@@ -23,6 +23,17 @@ describe('site-wide SEO', () => {
     expect(o.parentOrganization.legalName).toBe('MeWeBe Limited');
     expect(o.parentOrganization.email).toBe(CONTACT_EMAIL);
   });
+  it('the Organization node lists the FlatMeta Facebook Page and Instagram in sameAs, once each (15 Dec report fix 1)', () => {
+    const o = organizationJsonLd();
+    for (const url of ['https://www.facebook.com/flatmeta/', 'https://www.instagram.com/flatmeta.io/']) {
+      expect(o.sameAs.filter((u) => u === url)).toHaveLength(1);
+    }
+  });
+  it('the home description no longer promises to be found by AI agents (15 Dec report fix 4)', async () => {
+    const { default: en } = await import('../../messages/en.json');
+    expect(en.app.description).not.toContain('get found by people and AI agents');
+    expect(en.app.description).toContain('publish a page people can explore and AI tools can read');
+  });
   it('breadcrumbs start at FlatMeta and end at the page, numbered from 1', () => {
     const b = breadcrumbJsonLd([{ name: 'Companies', path: '/brands' }, { name: 'France', path: '/brands/fr' }]);
     expect(b.itemListElement.map((i) => [i.position, i.name, i.item])).toEqual([
