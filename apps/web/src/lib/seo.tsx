@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { COMPANY_NAME, CONTACT_EMAIL, SAME_AS, SITE_URL } from './config';
+import { COMPANY_NAME, CONTACT_EMAIL, FLATMETA_SOCIAL, SAME_AS, SITE_URL } from './config';
 import type { Plot } from './types';
 import { t as tr } from './i18n';
 
@@ -197,7 +197,8 @@ export function organizationJsonLd() {
     url: SITE_URL,
     logo: { '@type': 'ImageObject', url: `${SITE_URL}/icons/icon-512.png`, width: 512, height: 512 },
     description: 'A shared world map where people, businesses and brands own land.',
-    ...(SAME_AS.length ? { sameAs: SAME_AS } : {}),
+    // 15 Dec report fix 1: our own social accounts, merged with any configured profiles (no duplicates).
+    sameAs: [...new Set([...SAME_AS, ...FLATMETA_SOCIAL.map((s) => s.url)])],
     email: CONTACT_EMAIL,
     // 13 Dec report fix 4: the operator's legal name and contact, as in the footer and on /about/facts.
     parentOrganization: { '@type': 'Organization', name: COMPANY_NAME, legalName: COMPANY_LEGAL_NAME, email: CONTACT_EMAIL },

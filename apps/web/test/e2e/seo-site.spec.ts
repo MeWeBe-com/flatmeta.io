@@ -35,6 +35,24 @@ test('every public page: one FlatMeta per title, 60 characters at most, Organiza
   }
 });
 
+test('15 Dec report fix 1: footer links and Organization sameAs name the FlatMeta Facebook Page and Instagram', async ({ request }) => {
+  const social = ['https://www.facebook.com/flatmeta/', 'https://www.instagram.com/flatmeta.io/'];
+  for (const path of ['/', '/business']) {
+    const { html, graph } = await page(request, path);
+    const org = graph.find((x) => x['@type'] === 'Organization' && String(x['@id'] ?? '').endsWith('/#organization'));
+    for (const url of social) expect((org!.sameAs as string[]).filter((u) => u === url), `${path}: sameAs ${url}`).toHaveLength(1);
+    if (path === '/business') {
+      const footer = html.match(/<footer[\s\S]*?<\/footer>/)?.[0] ?? '';
+      for (const url of social) {
+        const links = [...footer.matchAll(new RegExp(`<a[^>]*href="${url.replace(/[.\/]/g, '\\$&')}"[^>]*>`, 'g'))];
+        expect(links, `footer link ${url}`).toHaveLength(1);
+        expect(links[0]![0]).toContain('rel="me noopener"');
+        expect(links[0]![0]).toContain('target="_blank"');
+      }
+    }
+  }
+});
+
 test('hub pages have a BreadcrumbList that ends at the page itself', async ({ request }) => {
   for (const path of HUBS) {
     const { graph, canonical } = await page(request, path);

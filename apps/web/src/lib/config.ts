@@ -35,6 +35,11 @@ export const COMPANY_NAME = process.env.NEXT_PUBLIC_COMPANY_NAME || 'MeWeBe';
 export const COMPANY_COUNTRY = process.env.NEXT_PUBLIC_COMPANY_COUNTRY || 'United Kingdom';
 /** S4: FlatMeta's own profiles elsewhere (comma-separated URLs), listed as `sameAs` in the site-wide Organization JSON-LD. */
 export const SAME_AS = (process.env.NEXT_PUBLIC_SAME_AS ?? '').split(',').map((s) => s.trim()).filter((s) => /^https:\/\//.test(s));
+/** 15 Dec report fix 1: FlatMeta's own social accounts, linked from the footer and merged into Organization sameAs. */
+export const FLATMETA_SOCIAL: readonly { label: string; url: string }[] = [
+  { label: 'Facebook', url: 'https://www.facebook.com/flatmeta/' },
+  { label: 'Instagram', url: 'https://www.instagram.com/flatmeta.io/' },
+];
 export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL || `hello@${PRODUCTION_DOMAIN}`;
 
 /** The MeWeBe network hub, tagged for the link on the / map page (the site footer uses utm_medium=footer). */

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Award, Code2, CreditCard, LayoutDashboard, LogOut, Map, Moon, Shield, Sun, User, Building2, Download, Settings } from 'lucide-react';
-import { APP_ENV, STAGING_DOMAIN } from '@/lib/config';
+import { APP_ENV, FLATMETA_SOCIAL, STAGING_DOMAIN } from '@/lib/config';
 import { t } from '@/lib/i18n';
 import { ErrorBoundary } from './error-boundary';
 import { NavMenu } from './nav-menu';
@@ -178,6 +178,9 @@ export function SiteFooter() {
           <Link href="/legal/terms" className="tap muted hover:text-[var(--text)]">{t('footer.terms')}</Link>
           <Link href="/legal/privacy" className="tap muted hover:text-[var(--text)]">{t('footer.privacy')}</Link>
           <Link href="/legal/refunds" className="tap muted hover:text-[var(--text)]">{t('footer.refunds')}</Link>
+          {FLATMETA_SOCIAL.map((s) => (
+            <a key={s.url} href={s.url} rel="me noopener" target="_blank" className="tap muted hover:text-[var(--text)]">{s.label}</a>
+          ))}
         </div>
       </div>
       <div className="text-center text-xs muted pb-8 px-4 space-y-1">

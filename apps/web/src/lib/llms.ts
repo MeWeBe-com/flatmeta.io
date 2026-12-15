@@ -1,4 +1,4 @@
-import { SITE_URL } from '@/lib/config';
+import { FLATMETA_SOCIAL, SITE_URL } from '@/lib/config';
 import { COMPARE_PAGES, FOR_PAGES } from '@/lib/landing';
 
 /**
@@ -17,6 +17,7 @@ Key facts:
 - Companies: land is reserved for many companies next to their public headquarters. Each such plot says "Reserved for <Company>, not affiliated with FlatMeta" until the company claims it (verified by work email or DNS). Company facts come from Wikidata (CC0).
 - Plans: Free; Plus, Business and Brand subscriptions; one-time land, boosts and design packs. Current prices: ${s}/pricing. Verified staff can claim their company's reserved plot; the current claim price is on the pricing page.
 - Operator: MeWeBe. FlatMeta is not a VR, NFT or blockchain product.
+- Social: ${FLATMETA_SOCIAL.map((x) => x.url).join(' and ')}
 
 ## Pages
 - [Home: the live world map](${s}/)
