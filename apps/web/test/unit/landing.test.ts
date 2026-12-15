@@ -72,6 +72,12 @@ describe('GL7 landing and comparison pages', () => {
     for (const path of LANDING_PATHS) expect(txt).toContain(path);
     expect(txt).not.toMatch(/\$249|\$29\/month/); // prices live on /pricing, never stale copies
   });
+  it('llms.txt names the operator in full and links our social accounts (15 Dec report fix 1c, 5b)', () => {
+    const txt = llmsTxt();
+    expect(txt).not.toContain('Operator: MeWeBe.');
+    expect(txt).toContain('- Operator: MeWeBe Limited (company no. 13864849, registered in England and Wales), 167-169 Great Portland Street, London W1W 5PF. Contact: ');
+    expect(txt).toContain('- Social: https://www.facebook.com/flatmeta/ and https://www.instagram.com/flatmeta.io/');
+  });
 });
 
 describe('GL7 sitemap index lastmod and SoftwareApplication', () => {
