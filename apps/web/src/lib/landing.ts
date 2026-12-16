@@ -91,6 +91,27 @@ export const FOR_PAGES: Landing[] = [
       { q: 'Is it crypto or NFTs?', a: 'No. There are no tokens and no blockchain. A plot is a place to show your content on our map.' },
     ],
   },
+  // Site fixes 14 Dec 2026: a gift idea built only from what the free plot does today. No gift checkout and no transfer.
+  {
+    slug: 'gifts',
+    title: 'A free Christmas gift: a place on the map',
+    description: 'Claim a small plot at a place that matters to someone, write them a message and send the link. Free, made on your phone, with nothing to post.',
+    chip: 'For gifts',
+    h1: 'Give someone a place on the map this Christmas',
+    intro: 'Where you first met, the street they grew up on, the café you always go back to: claim a small plot there on a map of the real world, add a message and links, and send them the page. Your first plot is free and needs no card.',
+    points: [
+      { title: 'Pick the place', body: 'Zoom from the globe down to the street. Each account has one free plot: up to 4 squares outside city centres, or 1 square in a prime area.' },
+      { title: 'Write your message', body: 'Your plot has its own mini-page for your words and links, such as a playlist, a photo album or a video.' },
+      { title: 'Send one link', body: 'Text it, email it or write it inside a card. They can open it without an account.' },
+      { title: 'It is a public page', body: 'Anyone on the map can read it, so leave out surnames, home addresses and anything private.' },
+    ],
+    cta: { label: 'Claim a free plot', href: '/?claim' },
+    faq: [
+      { q: 'Is it really free?', a: 'Yes, for your one free plot. You sign in by email or Google and you must be at least 16. Other land is paid, and the price is shown before you pay.' },
+      { q: 'Will the plot belong to them?', a: 'No. It stays on your account: the gift is the page and your message. If they would like a plot of their own, their first one is free too.' },
+      { q: 'Is this real land?', a: 'No. It is a place on FlatMeta’s map, with no property rights, tokens or blockchain.' },
+    ],
+  },
 ];
 
 export interface Compare {

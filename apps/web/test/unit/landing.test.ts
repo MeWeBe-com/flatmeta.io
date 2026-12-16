@@ -27,6 +27,13 @@ describe('GL7 landing and comparison pages', () => {
       expect(f.link.href).toMatch(/^https:\/\//);
     }
   });
+  it('the gift page says the plot stays with the giver and the page is public', () => {
+    const gift = FOR_PAGES.find((p) => p.slug === 'gifts')!;
+    const text = JSON.stringify(gift);
+    expect(text).toContain('It stays on your account');
+    expect(text).toContain('public page');
+    expect(LANDING_PATHS).toContain('/for/gifts');
+  });
   it('does not imply llms.txt is how AI finds a business (site fixes 11 Dec 2026, fix 2)', () => {
     const lb = FOR_PAGES.find((p) => p.slug === 'local-businesses')!;
     const ai = lb.points.find((pt) => pt.title === 'Read by AI assistants')!;
