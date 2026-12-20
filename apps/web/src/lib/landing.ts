@@ -208,7 +208,8 @@ export const COMPARE_PAGES: Compare[] = [
       { label: 'Businesses', flatmeta: 'Verified business pages with hours, offers and analytics', other: 'Not the focus' },
       { label: 'AI agents', flatmeta: 'Open MCP server and llms.txt', other: 'Not stated' },
     ],
-    verdict: 'If you want virtual land as a game of buying and trading, look at Earth 2. If you want a page on the map for yourself or your business that people and AI find, FlatMeta is built for that.',
+    // Site fixes 16 Dec 2026 (fix 4a, carried to 20 Dec): no "people and AI find" promise.
+    verdict: 'If you want virtual land as a game of buying and trading, look at Earth 2. If you want a page on the map for yourself or your business that people can explore and AI tools can read, FlatMeta is built for that.',
     faq: [{ q: 'Is FlatMeta land an investment?', a: 'No. A plot is a licence to show your content on part of our map. It has no cash value and cannot be cashed out.' }],
   },
 ];

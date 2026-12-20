@@ -82,6 +82,13 @@ describe('GL7 landing and comparison pages', () => {
     expect(all).not.toContain('built for AI assistants');
     expect(all).not.toContain('link, AI assistants');
   });
+  it('the Earth 2 verdict and llms.txt drop "people and AI find" and "AI packs" (site fixes 16 Dec 2026, fix 4)', () => {
+    const e2 = COMPARE_PAGES.find((c) => c.slug === 'earth2')!;
+    expect(e2.verdict).toContain('a page on the map for yourself or your business that people can explore and AI tools can read, FlatMeta is built for that.');
+    const txt = llmsTxt();
+    expect(txt).not.toContain('people and AI find');
+    expect(txt).not.toContain('AI packs');
+  });
   it('comparisons are fair: every row states both sides', () => {
     for (const c of COMPARE_PAGES) for (const r of c.rows) expect(r.flatmeta && r.other, `${c.slug}: ${r.label}`).toBeTruthy();
   });
