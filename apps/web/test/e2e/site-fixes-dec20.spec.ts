@@ -47,7 +47,10 @@ test('fix 4: /for/wedding-venues is indexable, in the sitemap and llms.txt, with
   expect([...html.matchAll(/<h1\b/g)]).toHaveLength(1);
   expect(html).toContain('A page for your wedding venue, at its real address</h1>');
   expect(html).toMatch(/<link rel="canonical" href="[^"]*\/for\/wedding-venues"/);
-  expect(html).not.toMatch(/<meta name="robots" content="[^"]*noindex/);
+  // Indexable exactly like its sibling /for/local-businesses (a non-production stack noindexes every page).
+  const robots = (h: string) => h.match(/<meta name="robots" content="([^"]*)"/)?.[1] ?? null;
+  const sibling = dec(await (await request.get('/for/local-businesses')).text());
+  expect(robots(html)).toBe(robots(sibling));
   expect(html).toContain('<title>Wedding venue page on the map · FlatMeta</title>');
   for (const h2 of ['What you get', 'What to write on your page', 'Questions']) expect(html).toMatch(new RegExp(`<h2[^>]*>${h2}</h2>`));
   const ld = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([^<]+)<\/script>/g)].flatMap((m) => [JSON.parse(m[1]!)].flat()) as Record<string, unknown>[];
