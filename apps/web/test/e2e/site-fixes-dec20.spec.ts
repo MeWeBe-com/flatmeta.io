@@ -28,3 +28,14 @@ test('fix 2: the founding-customer offer names only channels that exist (no blog
     }
   }
 });
+
+test('fix 3: the /business brands strip never badges a reserved template plot "Showcase"', async ({ request }) => {
+  const html = dec(await (await request.get('/business')).text());
+  const at = html.indexOf('Brands: your landmark is waiting');
+  expect(at).toBeGreaterThan(0);
+  const section = html.slice(at, html.indexOf('</section>', at));
+  const cards = [...section.matchAll(/<a[^>]+href="\/p\/[^"]+"[\s\S]*?<\/a>/g)].map((m) => m[0]);
+  for (const card of cards) {
+    if (/Reserved for [^<]*not affiliated/.test(card)) expect(card).not.toMatch(/>Showcase</);
+  }
+});

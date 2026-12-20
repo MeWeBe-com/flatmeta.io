@@ -9,6 +9,7 @@ import { CustomerStories, FoundingOffer } from '@/components/social-proof';
 import { usd } from '@/lib/format';
 import { serverApi } from '@/lib/server-api';
 import type { Plot } from '@/lib/types';
+import { brandsStrip } from '@/lib/brands-strip';
 
 // QA2: rendered per request (the API data is still cached for 5 minutes). A page built during a deploy would
 // otherwise keep the previous API's plans and prices in the build until the cache gave way.
@@ -34,10 +35,11 @@ const FEATURES = [
 
 export default async function BusinessPage() {
   const [showcase, plans] = await Promise.all([
-    serverApi<{ plots: Plot[] }>('/plots?kind=showcase&sort=loved&limit=8', { auth: false, revalidate: 300 }).catch(() => null),
+    serverApi<{ plots: Plot[] }>('/plots?kind=showcase&sort=loved&limit=48', { auth: false, revalidate: 300 }).catch(() => null),
     serverApi<{ landmarkPriceCents: number; plans: { key: string; month: number; year: number }[]; launchOffer?: string | null; founding?: { total: number; taken: number; left: number } | null }>('/billing/plans', { auth: false, revalidate: 300 }).catch(() => null),
   ]);
   const claimFree = (plans?.landmarkPriceCents ?? 0) === 0;
+  const strip = brandsStrip(showcase?.plots ?? []);
   const business = plans?.plans.find((p) => p.key === 'business');
   return (
     <PageShell wide>
@@ -71,7 +73,7 @@ export default async function BusinessPage() {
             <h2 className="text-3xl font-bold">Brands: your landmark is waiting</h2>
             <p className="muted mt-2">We’ve built sample showcase plots for well-known organisations to show what’s possible. They’re clearly labelled as unclaimed and not affiliated. If one is yours, verify with your work email and make it official, or ask us to remove it.</p>
           </div>
-          {showcase && <PlotGrid plots={showcase.plots} />}
+          {strip.plots.length > 0 && <PlotGrid plots={strip.plots} reservedBadge={strip.reservedBadge} />}
           <div className="surface p-6 flex flex-col md:flex-row gap-4 md:items-center">
             <div className="flex-1">
               <h3 className="text-xl font-bold">Claim a landmark</h3>

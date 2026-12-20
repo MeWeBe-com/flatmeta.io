@@ -6,6 +6,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { BookOpen, Binoculars, Brush, Building2, CalendarCheck, Castle, Compass, Crown, Eye, Flag, Flame, Gem, Globe, Grid3x3, Hand, Heart, HeartHandshake, Home, Landmark, Map as MapIcon, Moon, Palette, PenLine, Plane, Rocket, Share2, Sparkles, Star, Stars, Store, Sun, TrendingUp, Trophy, UserPlus, Users, X, type LucideIcon } from 'lucide-react';
 import { compact, flag } from '@/lib/format';
 import type { Plot } from '@/lib/types';
+import { isTemplatePlot } from '@/lib/brands-strip';
 
 export { clsx };
 
@@ -148,7 +149,9 @@ export function EmptyState({ icon = 'compass', title, body, action }: { icon?: s
   );
 }
 
-export function KindChip({ plot }: { plot: Pick<Plot, 'kind' | 'business' | 'owner'> }) {
+/** reservedBadge: badge reserved company plots (made from Wikidata) "Reserved" rather than "Showcase" (site fixes 20 Dec 2026, fix 3). */
+export function KindChip({ plot, reservedBadge = false }: { plot: Pick<Plot, 'kind' | 'business' | 'owner'> & Partial<Pick<Plot, 'showcase' | 'tagline'>>; reservedBadge?: boolean }) {
+  if (plot.kind === 'showcase' && reservedBadge && isTemplatePlot(plot)) return <span className="chip chip-gold">Reserved</span>;
   if (plot.kind === 'showcase') return <span className="chip chip-gold">Showcase</span>;
   if (plot.kind === 'landmark') return <span className="chip chip-violet">Landmark</span>;
   if (plot.business) return <span className="chip chip-teal">Business</span>;
@@ -157,7 +160,7 @@ export function KindChip({ plot }: { plot: Pick<Plot, 'kind' | 'business' | 'own
 }
 
 /** `priority`: the first cards of a grid are above the fold on phones, so they load at once (R3b: LCP on /explore). */
-export function PlotCard({ plot, compactView = false, priority = false }: { plot: Plot; compactView?: boolean; priority?: boolean }) {
+export function PlotCard({ plot, compactView = false, priority = false, reservedBadge = false }: { plot: Plot; compactView?: boolean; priority?: boolean; reservedBadge?: boolean }) {
   return (
     <Link
       href={`/p/${plot.slug}`}
@@ -167,7 +170,7 @@ export function PlotCard({ plot, compactView = false, priority = false }: { plot
         {plot.coverImageUrl && <img src={plot.thumbUrl && compactView ? plot.thumbUrl : plot.coverImageUrl} alt="" loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} className="size-full object-cover transition duration-500 group-hover:scale-[1.04]" />}
         <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 to-transparent" />
         <div className="absolute left-3 top-3 flex gap-1.5">
-          <KindChip plot={plot} />
+          <KindChip plot={plot} reservedBadge={reservedBadge} />
           {plot.spotlight && <span className="chip chip-gold">Spotlight</span>}
         </div>
         <span className="absolute right-3 top-3 text-lg" title={plot.countryName ?? 'Ocean'}>
@@ -196,12 +199,12 @@ export function PlotCard({ plot, compactView = false, priority = false }: { plot
   );
 }
 
-export function PlotGrid({ plots, empty }: { plots: Plot[]; empty?: ReactNode }) {
+export function PlotGrid({ plots, empty, reservedBadge = false }: { plots: Plot[]; empty?: ReactNode; reservedBadge?: boolean }) {
   if (!plots.length) return <>{empty ?? null}</>;
   return (
     <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {plots.map((p, i) => (
-        <PlotCard key={p.id} plot={p} priority={i < 2} />
+        <PlotCard key={p.id} plot={p} priority={i < 2} reservedBadge={reservedBadge} />
       ))}
     </div>
   );
