@@ -1,0 +1,20 @@
+import { expect, test } from '@playwright/test';
+
+/** Site fixes 20 Dec 2026 (re-issued from 16 Dec): /business copy and the brands strip. */
+test.skip(({ isMobile }) => !!isMobile, 'same HTML on mobile');
+
+const dec = (s: string) => s.replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+
+test('fix 1: /business meta tags and How it works step 3 drop the "AI agents find" promise', async ({ request }) => {
+  const res = await request.get('/business');
+  expect(res.status()).toBe(200);
+  const html = dec(await res.text());
+  const desc = 'A verified page for your business on a world map people explore, with hours, offers and booking links that search engines and AI tools can read.';
+  for (const tag of ['name="description"', 'property="og:description"', 'name="twitter:description"']) {
+    expect(html.split(`<meta ${tag} content="${desc}"`).length - 1, tag).toBe(1);
+  }
+  expect(html).not.toContain('AI agents find');
+  expect(html).not.toContain('readable by AI agents over');
+  expect(html).toContain('Go live');
+  expect(html).toContain('Your page goes into our sitemaps as schema.org data, is available to AI tools over our MCP server, and glows on the map.');
+});

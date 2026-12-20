@@ -17,7 +17,8 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = withSocial({
   alternates: { canonical: '/business' },
   title: siteTitle('FlatMeta for Business: verified map pages for shops & brands'),
-  description: 'Be the place people and AI agents find on the map. A beautiful, verified business plot with offers, hours and leads, and showcase landmarks for brands.',
+  // Site fixes 16 and 20 Dec 2026 (fix 1a): no "AI agents find" promise while nothing is indexed yet.
+  description: 'A verified page for your business on a world map people explore, with hours, offers and booking links that search engines and AI tools can read.',
 });
 
 const FEATURES = [
