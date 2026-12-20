@@ -7,7 +7,7 @@ import { PaymentTrust, TrustStats } from '@/components/trust';
 import { Breadcrumbs, JsonLd, siteTitle, withSocial } from '@/lib/seo';
 import { COMPARE_PAGES, FOR_PAGES, faqJsonLd, type LandingFaq } from '@/lib/landing';
 
-/** GL7: buyer-intent landing pages: /for/local-businesses, /for/brands, /for/creators. */
+/** GL7: buyer-intent landing pages: /for/local-businesses, /for/brands, /for/creators, /for/gifts, /for/wedding-venues. */
 export const dynamicParams = false;
 export const generateStaticParams = () => FOR_PAGES.map((p) => ({ slug: p.slug }));
 
@@ -37,14 +37,40 @@ export default async function ForPage({ params }: { params: Promise<{ slug: stri
           </div>
         </section>
         <TrustStats />
-        <section className="grid sm:grid-cols-2 gap-4" aria-label="What you get">
-          {page.points.map((pt) => (
-            <div key={pt.title} className="surface p-5">
-              <h2 className="font-semibold flex items-center gap-2"><Check size={18} className="text-[var(--color-teal)]" aria-hidden="true" />{pt.title}</h2>
-              <p className="text-sm muted mt-1">{pt.body}</p>
+        {page.pointsHeading ? (
+          <section aria-labelledby="what-you-get" className="space-y-3 max-w-3xl mx-auto">
+            <h2 id="what-you-get" className="text-2xl font-bold">{page.pointsHeading}</h2>
+            <ul className="space-y-2">
+              {page.points.map((pt) => (
+                <li key={pt.title} className="surface p-4 text-sm flex items-start gap-2"><Check size={18} className="text-[var(--color-teal)] shrink-0" aria-hidden="true" />{pt.body}</li>
+              ))}
+            </ul>
+          </section>
+        ) : (
+          <section className="grid sm:grid-cols-2 gap-4" aria-label="What you get">
+            {page.points.map((pt) => (
+              <div key={pt.title} className="surface p-5">
+                <h2 className="font-semibold flex items-center gap-2"><Check size={18} className="text-[var(--color-teal)]" aria-hidden="true" />{pt.title}</h2>
+                <p className="text-sm muted mt-1">{pt.body}</p>
+              </div>
+            ))}
+          </section>
+        )}
+        {page.section && (
+          <section aria-labelledby="what-to-write" className="space-y-3 max-w-3xl mx-auto">
+            <h2 id="what-to-write" className="text-2xl font-bold">{page.section.h2}</h2>
+            <p className="muted">{page.section.body}</p>
+          </section>
+        )}
+        {page.related && (
+          <section aria-label="Related pages" className="text-center">
+            <div className="flex flex-wrap justify-center gap-2">
+              {page.related.map((r) => (
+                <Link key={r.href} href={r.href} className="chip tap">{r.label}</Link>
+              ))}
             </div>
-          ))}
-        </section>
+          </section>
+        )}
         <section aria-labelledby="faq" className="space-y-3 max-w-3xl mx-auto">
           <h2 id="faq" className="text-2xl font-bold">Questions</h2>
           {page.faq.map((f) => (

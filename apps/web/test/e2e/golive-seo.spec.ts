@@ -5,7 +5,7 @@ const ld = async (page: import('@playwright/test').Page) =>
   (await page.locator('script[type="application/ld+json"]').allTextContents()).map((t) => JSON.parse(t) as Record<string, unknown>);
 
 test('for/ and compare/ pages: one h1, canonical, FAQ and breadcrumbs JSON-LD', async ({ page }) => {
-  for (const path of ['/for/local-businesses', '/for/brands', '/for/creators', '/compare/google-business-profile', '/compare/linktree', '/compare/earth2']) {
+  for (const path of ['/for/local-businesses', '/for/brands', '/for/creators', '/for/wedding-venues', '/compare/google-business-profile', '/compare/linktree', '/compare/earth2']) {
     const res = await page.goto(path);
     expect(res?.status(), path).toBe(200);
     await expect(page.locator('h1')).toHaveCount(1);

@@ -34,6 +34,18 @@ describe('GL7 landing and comparison pages', () => {
     expect(text).toContain('public page');
     expect(LANDING_PATHS).toContain('/for/gifts');
   });
+  it('the wedding venues page (site fixes 20 Dec 2026, fix 4): Business features never called free, linked from local businesses', () => {
+    const w = FOR_PAGES.find((p) => p.slug === 'wedding-venues')!;
+    expect(w.h1).toBe('A page for your wedding venue, at its real address');
+    expect(w.faq).toHaveLength(3);
+    expect(w.pointsHeading).toBe('What you get');
+    expect(w.section?.h2).toBe('What to write on your page');
+    for (const sentence of [w.description, w.intro, ...w.points.map((p) => p.body), w.section!.body, ...w.faq.map((f) => f.a)].join(' ').split(/(?<=[.!?;])\s+/)) {
+      if (/\bfree\b/i.test(sentence)) expect(sentence).not.toMatch(/\b(hours|offers?|booking)\b/i);
+    }
+    expect(LANDING_PATHS).toContain('/for/wedding-venues');
+    expect(FOR_PAGES.find((p) => p.slug === 'local-businesses')!.related).toEqual([{ label: 'FlatMeta for wedding venues', href: '/for/wedding-venues' }]);
+  });
   it('does not imply llms.txt is how AI finds a business (site fixes 11 Dec 2026, fix 2)', () => {
     const lb = FOR_PAGES.find((p) => p.slug === 'local-businesses')!;
     const ai = lb.points.find((pt) => pt.title === 'Read by AI assistants')!;

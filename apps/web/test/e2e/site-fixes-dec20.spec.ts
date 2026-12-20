@@ -39,3 +39,29 @@ test('fix 3: the /business brands strip never badges a reserved template plot "S
     if (/Reserved for [^<]*not affiliated/.test(card)) expect(card).not.toMatch(/>Showcase</);
   }
 });
+
+test('fix 4: /for/wedding-venues is indexable, in the sitemap and llms.txt, with one h1, FAQPage JSON-LD and links in', async ({ request }) => {
+  const res = await request.get('/for/wedding-venues');
+  expect(res.status()).toBe(200);
+  const html = dec(await res.text());
+  expect([...html.matchAll(/<h1\b/g)]).toHaveLength(1);
+  expect(html).toContain('A page for your wedding venue, at its real address</h1>');
+  expect(html).toMatch(/<link rel="canonical" href="[^"]*\/for\/wedding-venues"/);
+  expect(html).not.toMatch(/<meta name="robots" content="[^"]*noindex/);
+  expect(html).toContain('<title>Wedding venue page on the map · FlatMeta</title>');
+  for (const h2 of ['What you get', 'What to write on your page', 'Questions']) expect(html).toMatch(new RegExp(`<h2[^>]*>${h2}</h2>`));
+  const ld = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([^<]+)<\/script>/g)].flatMap((m) => [JSON.parse(m[1]!)].flat()) as Record<string, unknown>[];
+  const faq = ld.find((x) => x['@type'] === 'FAQPage') as { mainEntity: unknown[] } | undefined;
+  expect(faq?.mainEntity).toHaveLength(3);
+  expect(html).toContain('href="/?claim"');
+  expect(html).toContain('href="/pricing"');
+  // Hours, offers and booking are Business features: no sentence pairs them with "free".
+  const body = html.slice(html.indexOf('<h1'), html.indexOf('How FlatMeta compares'));
+  const text = body.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
+  for (const sentence of text.split(/(?<=[.!?;])\s+/)) {
+    if (/\bfree\b/i.test(sentence)) expect(sentence, sentence).not.toMatch(/\b(hours|offers?|booking)\b/i);
+  }
+  expect(await (await request.get('/sitemap-pages.xml')).text()).toContain('/for/wedding-venues</loc>');
+  expect(await (await request.get('/llms.txt')).text()).toContain('/for/wedding-venues');
+  expect(await (await request.get('/for/local-businesses')).text()).toContain('href="/for/wedding-venues"');
+});

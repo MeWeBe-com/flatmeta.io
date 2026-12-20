@@ -17,7 +17,7 @@ test('home page HTML: one h1, no h2 repeating it, crawlable links to /for and /c
   expect(h2s).not.toContain(h1s[0]);
   expect(h2s).toContain('Who FlatMeta is for');
   expect(html).toContain('Compare: ');
-  for (const href of ['/for/local-businesses', '/for/brands', '/for/creators', '/compare/google-business-profile', '/compare/linktree', '/compare/earth2']) {
+  for (const href of ['/for/local-businesses', '/for/brands', '/for/creators', '/for/wedding-venues', '/compare/google-business-profile', '/compare/linktree', '/compare/earth2']) {
     expect(html, href).toContain(`href="${href}"`);
   }
 });

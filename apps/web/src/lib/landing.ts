@@ -15,6 +15,12 @@ export interface Landing {
   h1: string;
   intro: string;
   points: { title: string; body: string }[];
+  /** When set, the points sit under this H2 as a plain list of their bodies (site fixes 20 Dec 2026, fix 4). */
+  pointsHeading?: string;
+  /** An extra section after the points: an H2 and a paragraph. */
+  section?: { h2: string; body: string };
+  /** Links to related /for pages, shown above the FAQ. */
+  related?: { label: string; href: string }[];
   cta: { label: string; href: string };
   faq: LandingFaq[];
 }
@@ -35,6 +41,8 @@ export const FOR_PAGES: Landing[] = [
       { title: 'Read by AI assistants', body: 'Every page is listed in our sitemaps so search engines can find it, carries schema.org LocalBusiness data, and is also available through our llms.txt and MCP server for AI tools that use them.' },
       { title: 'Ready in minutes', body: 'Describe your place and the Plot Designer drafts the copy and artwork. Edit anything later.' },
     ],
+    // Site fixes 20 Dec 2026 (fix 4).
+    related: [{ label: 'FlatMeta for wedding venues', href: '/for/wedding-venues' }],
     cta: { label: 'Claim your spot free', href: '/?claim' },
     faq: [
       { q: 'Does this replace my Google Business Profile?', a: 'No. Keep it. FlatMeta is an extra place to be found, with structured data that AI assistants read and a map that people browse for fun.' },
@@ -110,6 +118,32 @@ export const FOR_PAGES: Landing[] = [
       { q: 'Is it really free?', a: 'Yes, for your one free plot. You sign in by email or Google and you must be at least 16. Other land is paid, and the price is shown before you pay.' },
       { q: 'Will the plot belong to them?', a: 'No. It stays on your account: the gift is the page and your message. If they would like a plot of their own, their first one is free too.' },
       { q: 'Is this real land?', a: 'No. It is a place on FlatMeta’s map, with no property rights, tokens or blockchain.' },
+    ],
+  },
+  // Site fixes 20 Dec 2026 (fix 4): engagement season. Hours, offers and booking links are Business features, never "free".
+  {
+    slug: 'wedding-venues',
+    title: 'Wedding venue page on the map',
+    description: 'Give your wedding venue a verified page at its real address on a world map people explore. Your first plot is free; see pricing for Business features.',
+    chip: 'For wedding venues',
+    h1: 'A page for your wedding venue, at its real address',
+    intro: 'Newly engaged couples look for venues by style, place, guest numbers and budget: on Google, in wedding directories and, more and more, by asking AI assistants. FlatMeta gives your venue a verified page on a world map people explore, at your real address, with its own shareable link.',
+    pointsHeading: 'What you get',
+    points: [
+      { title: 'Free first plot', body: 'Your first plot is free and gives you a page with your links.' },
+      { title: 'Business plan', body: 'The Business plan adds your opening hours, offers, a booking link and an "Open now" marker.' },
+      { title: 'Verified badge', body: 'A verified badge, free on every plan: verify with an email at your venue’s domain or one DNS record.' },
+      { title: 'Structured data', body: 'Your page is published as schema.org data in our sitemaps and is available to AI tools through our API and MCP server.' },
+    ],
+    section: {
+      h2: 'What to write on your page',
+      body: 'Write what couples ask about, in plain words: ceremony and evening capacity, licensed ceremony spaces, accommodation, dry hire or packages, and a starting price. Use the same details as on your website and Google Business Profile.',
+    },
+    cta: { label: 'Claim your free plot', href: '/?claim' },
+    faq: [
+      { q: 'Does FlatMeta replace my Google Business Profile or wedding directory listings?', a: 'No. It works alongside them. Keep the details the same everywhere.' },
+      { q: 'What does it cost?', a: 'Your first plot is free. The pricing page shows what the Business plan adds.' },
+      { q: 'Can a photographer, florist or other mobile supplier use FlatMeta?', a: 'Yes. Claim the cells where your customers are and link your website.' },
     ],
   },
 ];
