@@ -18,3 +18,13 @@ test('fix 1: /business meta tags and How it works step 3 drop the "AI agents fin
   expect(html).toContain('Go live');
   expect(html).toContain('Your page goes into our sitemaps as schema.org data, is available to AI tools over our MCP server, and glows on the map.');
 });
+
+test('fix 2: the founding-customer offer names only channels that exist (no blog)', async ({ request }) => {
+  for (const path of ['/business', '/pricing']) {
+    const html = dec(await (await request.get(path)).text());
+    expect(html, path).not.toContain('on our blog');
+    if (html.includes('data-testid="founding-offer"')) {
+      expect(html, path).toContain('Your story featured on our Facebook Page and Instagram, if you want it (you approve every word).');
+    }
+  }
+});

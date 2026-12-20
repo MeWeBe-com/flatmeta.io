@@ -27,7 +27,8 @@ export function FoundingOffer({ founding, launchOffer }: { founding?: Founding |
       <p className="muted">The first {founding.total} businesses and companies on FlatMeta are our founding customers. A place is taken when a company verifies its page or a business starts a Business or Brand plan.</p>
       <ul className="grid sm:grid-cols-2 gap-2 text-sm">
         {launchOffer && <li className="font-semibold text-[var(--color-gold)]">{launchOffer}</li>}
-        <li>Your story featured on our blog and social channels, if you want it (you approve every word).</li>
+        {/* Site fixes 16 and 20 Dec 2026 (fix 2): FlatMeta has no public blog; name only channels that exist. */}
+        <li>Your story featured on our Facebook Page and Instagram, if you want it (you approve every word).</li>
         <li>A direct line to the team: replies within one working day.</li>
         <li>A say in what we build next: founders get the roadmap first.</li>
         <li>Cancel any time. Land you claim stays yours.</li>
