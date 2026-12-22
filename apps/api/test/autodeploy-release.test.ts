@@ -58,7 +58,7 @@ function setup(envName: 'staging' | 'production' = 'staging') {
   mkdirSync(path.join(seed, 'scripts/autodeploy'), { recursive: true });
   for (const f of ['autodeploy.sh', 'git-askpass.sh', 'install.sh']) writeFileSync(path.join(seed, 'scripts/autodeploy', f), readFileSync(path.join(REPO, 'scripts/autodeploy', f)));
   writeFileSync(path.join(seed, 'scripts/print-env.mjs'), readFileSync(path.join(REPO, 'scripts/print-env.mjs')));
-  writeFileSync(path.join(seed, 'build.sh'), 'echo "$RELEASE_SHA" > BUILT\n');
+  writeFileSync(path.join(seed, 'build.sh'), 'echo "$RELEASE_SHA" > BUILT\n[ -f LOCK_LINK_DIR ] && chmod a-w ../.. || true\n');
   writeFileSync(path.join(seed, 'test.sh'), '[ ! -f FAIL_TESTS ]\n');
   writeFileSync(path.join(seed, '.gitignore'), '.env\nlogs\nBUILT\n.ad-built\n');
   if (AS_ROOT) spawnSync('chown', ['-R', '65534:65534', home]);
@@ -215,6 +215,47 @@ describe('autodeploy (release folders)', { timeout: 180_000 }, () => {
     await t.ad('--cron');
     expect(t.state('current')).toBe(three);
     expect((await t.ad('status')).out).toMatch(/Live: +[0-9a-f]{40}/);
+  });
+
+  it('a read-only app link folder stops the deploy before the build, and a failed switch never reloads (22 Dec 2026)', async () => {
+    // cp2: the ACL mask on private/ was r-x, `ln .../flatmeta.next` failed, the script carried on, reloaded the old
+    // release and rolled back at readyz. Now: no build while the link cannot be switched, and a failed switch stops.
+    const t = setup();
+    await t.run(path.join(REPO, 'scripts/autodeploy/install.sh'), ['staging', t.base]);
+    const one = t.push('one', { VERSION: '1\n' });
+    expect((await t.ad('--cron')).code).toBe(0);
+    expect(t.state('current')).toBe(one);
+    const log = () => readFileSync(path.join(t.base, 'shared/logs/autodeploy.log'), 'utf8');
+
+    // 1. The folder is read-only before the deploy: nothing is built, switched, reloaded or marked failed; said once.
+    chmodSync(t.base, 0o555);
+    const two = t.push('two', { VERSION: '2\n' });
+    expect((await t.ad('--cron')).code).toBe(1);
+    await t.ad('--cron');
+    expect(readlinkSync(t.app)).toBe(`releases/${one}`);
+    expect(existsSync(path.join(t.base, 'releases', two))).toBe(false);
+    expect(t.state('failed-shas')).not.toContain(two);
+    expect(served).toBe(one);
+    expect(log().match(/not deploying: .* cannot create the release link/g)).toHaveLength(1);
+    // Fixed: the next cron run deploys it.
+    chmodSync(t.base, 0o755);
+    expect((await t.ad('--cron')).code).toBe(0);
+    expect(t.state('current')).toBe(two);
+    expect(served).toBe(two);
+
+    // 2. The folder turns read-only during the build: switch_to fails, so nothing is reloaded and the live link stays.
+    const three = t.push('three', { LOCK_LINK_DIR: '1' });
+    expect((await t.ad('--cron')).code).toBe(1);
+    expect(readlinkSync(t.app)).toBe(`releases/${two}`);
+    expect(existsSync(`${t.app}.next`)).toBe(false);
+    expect(served).toBe(two); // no reload of anything
+    expect(t.state('current')).toBe(two);
+    expect(t.state('failed-shas')).not.toContain(three);
+    expect(log()).toMatch(new RegExp(`${three.slice(0, 7)} not deployed: could not switch`));
+    expect(log()).not.toMatch(/failed at readyz after the switch/);
+    chmodSync(t.base, 0o755);
+    expect((await t.ad('--cron')).code).toBe(0); // already built: switched and live
+    expect(t.state('current')).toBe(three);
   });
 
   it('production waits for its own branch: creating or merging into it is the approval', async () => {

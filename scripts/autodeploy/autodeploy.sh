@@ -22,7 +22,9 @@
 # A deploy: new folder → npm ci → build → tests → database backup → migrations (expand-only) → switch the symlink →
 # PM2 reload → /readyz must show the new commit (web and API) → smoke test. Any failure before the switch leaves the
 # live release untouched; any failure after it switches back. Either way the commit is recorded in failed-shas (cron
-# never retries it) and the admins get an email. Settings come from shared/.env only:
+# never retries it) and the admins get an email. Before any of this, the app link's folder must be writable (the
+# switch creates and renames a link there); if it is not, or the switch fails anyway, the deploy stops with the live
+# release untouched and nothing reloaded. Settings come from shared/.env only:
 #   AUTO_DEPLOY=true|false      false: cron deploys nothing (manual deploys and the daily backup still run)
 #   DEPLOY_BRANCH=v2            staging: v2; production: production (merging v2 into it is the approval)
 #   DEPLOY_TESTS=quick|full|off quick (default): typecheck + web unit tests; full: also the API tests (needs
@@ -145,8 +147,31 @@ run_smoke() {
   node scripts/deploy-smoke.mjs "${APP_URL:-}"
 }
 
-switch_to() { # sha: atomic symlink swap
-  ln -sfn "releases/$1" "$APP_LINK.next" && mv -Tf "$APP_LINK.next" "$APP_LINK"
+switch_to() { # sha: atomic symlink swap; on failure the live link is left exactly as it was
+  ln -sfn "releases/$1" "$APP_LINK.next" && mv -Tf "$APP_LINK.next" "$APP_LINK" && return 0
+  rm -f "$APP_LINK.next" 2>/dev/null
+  return 1
+}
+
+# 22 Dec 2026 (cp2, run 20261222T091550Z-c51c280): the ACL mask on private/ was r-x, so `ln .../flatmeta.next` failed
+# with "Permission denied", the script carried on, reloaded the OLD release (the API only reported the new commit
+# through RELEASE_SHA) and failed at readyz: every deploy since f1087e9 rolled back. The switch needs to create and
+# rename a link in the app link's folder, so check that first, with a real link (ACL masks make -w unreliable).
+link_dir_writable() {
+  local probe; probe="$(dirname "$APP_LINK")/.ad-link-test.$$"
+  ln -sfn releases "$probe" 2>/dev/null && rm -f "$probe" 2>/dev/null
+}
+# Stops before anything is built while the switch could not happen. The commit is not marked failed, so the next cron
+# run deploys once the folder is fixed. Said (and emailed) once, not every 2 minutes.
+link_dir_ready() {
+  local dir; dir="$(dirname "$APP_LINK")"
+  link_dir_writable && { rm -f "$STATE/link-dir-blocked"; return 0; }
+  if [ ! -f "$STATE/link-dir-blocked" ]; then
+    touch "$STATE/link-dir-blocked"
+    log "✗ not deploying: $(id -un) cannot create the release link in $dir, so the switch would fail. Give $(id -un) write access to that folder (check its ACL mask: getfacl $dir), then run: $BIN/autodeploy.sh deploy"
+    notify aborted "$(id -un) cannot write to $dir, so the release link cannot be switched; the live release was not touched." switch "$(live_sha)"
+  fi
+  return 1
 }
 
 prune() {
@@ -171,6 +196,7 @@ self_update() { # keep bin/ in step with the release just deployed
 mark_failed() { grep -qx "$1" "$FAILED" || echo "$1" >> "$FAILED"; }
 
 deploy() { # sha
+  link_dir_ready || return 1
   SHA="$1"; STARTED=$SECONDS
   local prev; prev="$(live_sha)"
   local rel="$RELEASES/$SHA" tmp="$RELEASES/$SHA.tmp" STEP="checkout"
@@ -204,8 +230,13 @@ deploy() { # sha
     return 1
   fi
   # Switch, reload, verify. From here a failure switches back.
+  if ! switch_to "$SHA"; then
+    # Nothing switched, nothing reloaded: the live release is untouched. Not the commit's fault, so not marked failed.
+    log "✗ ${SHA:0:7} not deployed: could not switch $APP_LINK (cannot write to $(dirname "$APP_LINK")); ${prev:0:7} stays live, nothing was reloaded"
+    notify aborted "The release link could not be switched (no write access to $(dirname "$APP_LINK")); the live release was not touched." switch "$prev"
+    return 1
+  fi
   [ -n "$prev" ] && echo "$prev" > "$STATE/previous"
-  switch_to "$SHA"
   local ok=1 why=""
   (cd "$APP_LINK" && run_reload "$SHA") >> "$RUN_LOG" 2>&1 || { ok=0; why="reload"; }
   [ $ok = 1 ] && { readyz_shows "$SHA" >> "$RUN_LOG" 2>&1 || { ok=0; why="readyz"; }; }
@@ -220,7 +251,7 @@ deploy() { # sha
   fi
   mark_failed "$SHA"
   if [ -n "$prev" ] && [ -d "$RELEASES/$prev" ]; then
-    switch_to "$prev"
+    switch_to "$prev" || log "✗ could not switch $APP_LINK back to ${prev:0:7}: it still points at ${SHA:0:7}; fix write access to $(dirname "$APP_LINK") and run: $BIN/autodeploy.sh rollback ${prev:0:7}"
     (cd "$APP_LINK" && run_reload "$prev") >> "$RUN_LOG" 2>&1
     readyz_shows "$prev" >> "$RUN_LOG" 2>&1 && log "↩ switched back to ${prev:0:7}" || log "✗ switched back to ${prev:0:7}, but it is not ready either: check pm2 logs"
   fi
@@ -274,7 +305,7 @@ rollback() { # [sha]
   if [ -n "$target" ] && [ ! -d "$RELEASES/$target" ]; then target="$(ls -1 "$RELEASES" | grep "^$target" | grep -v '\.tmp$' | head -n 1)"; fi
   [ -n "$target" ] && [ -f "$RELEASES/$target/.ad-built" ] || { echo "No such kept release. Kept: $(ls -1 "$RELEASES" | grep -v '\.tmp$' | cut -c1-7 | tr '\n' ' ')"; return 2; }
   SHA="$target"; STARTED=$SECONDS; RUN_LOG="$LOGS/runs/$(date -u +%Y%m%dT%H%M%SZ)-rollback-${SHA:0:7}.log"
-  switch_to "$target"
+  switch_to "$target" || { log "✗ rollback to ${target:0:7} failed: cannot switch $APP_LINK (no write access to $(dirname "$APP_LINK")); nothing changed"; return 1; }
   (cd "$APP_LINK" && run_reload "$target") >> "$RUN_LOG" 2>&1
   if readyz_shows "$target" >> "$RUN_LOG" 2>&1; then
     echo "$target" > "$STATE/current"; echo "$prev" > "$STATE/previous"
