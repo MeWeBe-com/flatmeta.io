@@ -22,9 +22,9 @@
 # A deploy: new folder → npm ci → build → tests → database backup → migrations (expand-only) → switch the symlink →
 # PM2 reload → /readyz must show the new commit (web and API) → smoke test. Any failure before the switch leaves the
 # live release untouched; any failure after it switches back. Either way the commit is recorded in failed-shas (cron
-# never retries it) and the admins get an email. Before any of this, the web port must be free or served by this
-# PM2's web app: a web started outside it (another user's PM2, or a bare `next start`) would keep serving the old
-# build, so the deploy stops there, says who holds the port, and retries on the next cron run. Settings come from shared/.env only:
+# never retries it) and the admins get an email. Before any of this, the app link's folder must be writable (the
+# switch creates and renames a link there); if it is not, or the switch fails anyway, the deploy stops with the live
+# release untouched and nothing reloaded. Settings come from shared/.env only:
 #   AUTO_DEPLOY=true|false      false: cron deploys nothing (manual deploys and the daily backup still run)
 #   DEPLOY_BRANCH=v2            staging: v2; production: production (merging v2 into it is the approval)
 #   DEPLOY_TESTS=quick|full|off quick (default): typecheck + web unit tests; full: also the API tests (needs
@@ -139,71 +139,39 @@ readyz_shows() { # sha: web and API both report it
     sleep "${AD_READYZ_SLEEP:-3}"
   done
   echo "readyz never showed $want (last answer: ${body:0:200})"
-  echo "web port ${WEB_PORT:-3200} is served by: $(port_owner "${WEB_PORT:-3200}")"
   return 1
 }
-# 22 Dec 2026: the web port must be served by THIS PM2's web app. A web started some other way (another user's PM2,
-# PM2_HOME, or a bare `next start`) keeps the port, so the reloaded web crash-loops on EADDRINUSE while the old build
-# keeps answering /readyz: the API showed the new commit, the web never did, and every deploy since f1087e9 rolled back.
-# Prints "free", "pm2" or a description of the foreign holder; exit 3 only for a foreign holder. Linux /proc only.
-port_owner() { # port
-  [ -n "${AD_PORT_OWNER_CMD:-}" ] && { $AD_PORT_OWNER_CMD "$1"; return; }
-  [ -r /proc/net/tcp ] || { echo unknown; return 0; }
-  local pm2json; pm2json="$(pm2 jlist 2>/dev/null || true)"
-  PM2_JSON="$pm2json" node - "$1" <<'NODE'
-const fs = require('node:fs');
-const port = Number(process.argv[2]);
-const inodes = new Map(); // listening socket inode -> uid
-for (const f of ['/proc/net/tcp', '/proc/net/tcp6']) {
-  let rows = [];
-  try { rows = fs.readFileSync(f, 'utf8').trim().split('\n').slice(1); } catch { continue; }
-  for (const r of rows) {
-    const c = r.trim().split(/\s+/);
-    if (c[3] === '0A' && parseInt(c[1].split(':').pop(), 16) === port) inodes.set(c[9], c[7]);
-  }
-}
-if (!inodes.size) { console.log('free'); process.exit(0); }
-const pids = fs.readdirSync('/proc').filter((d) => /^\d+$/.test(d));
-const ppid = (p) => { try { return fs.readFileSync(`/proc/${p}/stat`, 'utf8').split(') ')[1].split(' ')[1]; } catch { return null; } };
-const holds = (p) => { try { return fs.readdirSync(`/proc/${p}/fd`).some((fd) => { try { const l = fs.readlinkSync(`/proc/${p}/fd/${fd}`); return inodes.has(l.slice(8, -1)) && l.startsWith('socket:['); } catch { return false; } }); } catch { return false; } };
-let apps = [];
-try { apps = JSON.parse(process.env.PM2_JSON || '[]'); } catch { apps = []; }
-const ours = new Set(apps.filter((a) => /^flatmeta-web/.test(a.name) && a.pid).map((a) => String(a.pid)));
-// Our web app and its children (next start may fork) count as ours.
-for (let grew = true; grew; ) { grew = false; for (const p of pids) if (!ours.has(p) && ours.has(ppid(p))) { ours.add(p); grew = true; } }
-if ([...ours].some(holds)) { console.log('pm2'); process.exit(0); }
-const users = Object.fromEntries((() => { try { return fs.readFileSync('/etc/passwd', 'utf8').split('\n').map((l) => l.split(':')).map((c) => [c[2], c[0]]); } catch { return []; } })());
-const uid = [...inodes.values()][0];
-const who = pids.find(holds);
-if (!who) { console.log(`a process of user ${users[uid] ?? uid} that this user cannot inspect (another user's PM2 or a bare next start)`); process.exit(3); }
-const cmd = (() => { try { return fs.readFileSync(`/proc/${who}/cmdline`, 'utf8').split('\0').join(' ').trim().slice(0, 160); } catch { return '?'; } })();
-const cwd = (() => { try { return fs.readlinkSync(`/proc/${who}/cwd`); } catch { return '?'; } })();
-console.log(`pid ${who} (user ${users[uid] ?? uid}, not this PM2's web app): ${cmd} [cwd ${cwd}]`);
-process.exit(3);
-NODE
-}
-# Refuses a deploy while a foreign process holds the web port: nothing is built, switched or marked failed, so the
-# next cron run deploys as soon as the port is free. Says so once per holder, not every 2 minutes.
-web_port_free_for_pm2() {
-  local port="${WEB_PORT:-3200}" owner rc
-  owner="$(port_owner "$port")"; rc=$?
-  [ $rc -ne 3 ] && { rm -f "$STATE/port-blocked"; return 0; }
-  if [ "$(cat "$STATE/port-blocked" 2>/dev/null)" != "$owner" ]; then
-    echo "$owner" > "$STATE/port-blocked"
-    log "✗ not deploying: web port $port is held by $owner. Stop that process (pm2 delete it in its own PM2, or kill it), then run: $BIN/autodeploy.sh deploy"
-    notify aborted "Web port $port is held by a process outside this PM2 ($owner); the live release was not touched." port "$(live_sha)"
-  fi
-  return 1
-}
-
 run_smoke() {
   [ "${DEPLOY_SMOKE:-http}" = off ] && return 0
   [ -n "${AD_SMOKE_CMD:-}" ] && { $AD_SMOKE_CMD; return; }
   node scripts/deploy-smoke.mjs "${APP_URL:-}"
 }
 
-switch_to() { # sha: atomic symlink swap
-  ln -sfn "releases/$1" "$APP_LINK.next" && mv -Tf "$APP_LINK.next" "$APP_LINK"
+switch_to() { # sha: atomic symlink swap; on failure the live link is left exactly as it was
+  ln -sfn "releases/$1" "$APP_LINK.next" && mv -Tf "$APP_LINK.next" "$APP_LINK" && return 0
+  rm -f "$APP_LINK.next" 2>/dev/null
+  return 1
+}
+
+# 22 Dec 2026 (cp2, run 20261222T091550Z-c51c280): the ACL mask on private/ was r-x, so `ln .../flatmeta.next` failed
+# with "Permission denied", the script carried on, reloaded the OLD release (the API only reported the new commit
+# through RELEASE_SHA) and failed at readyz: every deploy since f1087e9 rolled back. The switch needs to create and
+# rename a link in the app link's folder, so check that first, with a real link (ACL masks make -w unreliable).
+link_dir_writable() {
+  local probe; probe="$(dirname "$APP_LINK")/.ad-link-test.$$"
+  ln -sfn releases "$probe" 2>/dev/null && rm -f "$probe" 2>/dev/null
+}
+# Stops before anything is built while the switch could not happen. The commit is not marked failed, so the next cron
+# run deploys once the folder is fixed. Said (and emailed) once, not every 2 minutes.
+link_dir_ready() {
+  local dir; dir="$(dirname "$APP_LINK")"
+  link_dir_writable && { rm -f "$STATE/link-dir-blocked"; return 0; }
+  if [ ! -f "$STATE/link-dir-blocked" ]; then
+    touch "$STATE/link-dir-blocked"
+    log "✗ not deploying: $(id -un) cannot create the release link in $dir, so the switch would fail. Give $(id -un) write access to that folder (check its ACL mask: getfacl $dir), then run: $BIN/autodeploy.sh deploy"
+    notify aborted "$(id -un) cannot write to $dir, so the release link cannot be switched; the live release was not touched." switch "$(live_sha)"
+  fi
+  return 1
 }
 
 prune() {
@@ -228,7 +196,7 @@ self_update() { # keep bin/ in step with the release just deployed
 mark_failed() { grep -qx "$1" "$FAILED" || echo "$1" >> "$FAILED"; }
 
 deploy() { # sha
-  web_port_free_for_pm2 || return 1
+  link_dir_ready || return 1
   SHA="$1"; STARTED=$SECONDS
   local prev; prev="$(live_sha)"
   local rel="$RELEASES/$SHA" tmp="$RELEASES/$SHA.tmp" STEP="checkout"
@@ -262,8 +230,13 @@ deploy() { # sha
     return 1
   fi
   # Switch, reload, verify. From here a failure switches back.
+  if ! switch_to "$SHA"; then
+    # Nothing switched, nothing reloaded: the live release is untouched. Not the commit's fault, so not marked failed.
+    log "✗ ${SHA:0:7} not deployed: could not switch $APP_LINK (cannot write to $(dirname "$APP_LINK")); ${prev:0:7} stays live, nothing was reloaded"
+    notify aborted "The release link could not be switched (no write access to $(dirname "$APP_LINK")); the live release was not touched." switch "$prev"
+    return 1
+  fi
   [ -n "$prev" ] && echo "$prev" > "$STATE/previous"
-  switch_to "$SHA"
   local ok=1 why=""
   (cd "$APP_LINK" && run_reload "$SHA") >> "$RUN_LOG" 2>&1 || { ok=0; why="reload"; }
   [ $ok = 1 ] && { readyz_shows "$SHA" >> "$RUN_LOG" 2>&1 || { ok=0; why="readyz"; }; }
@@ -278,7 +251,7 @@ deploy() { # sha
   fi
   mark_failed "$SHA"
   if [ -n "$prev" ] && [ -d "$RELEASES/$prev" ]; then
-    switch_to "$prev"
+    switch_to "$prev" || log "✗ could not switch $APP_LINK back to ${prev:0:7}: it still points at ${SHA:0:7}; fix write access to $(dirname "$APP_LINK") and run: $BIN/autodeploy.sh rollback ${prev:0:7}"
     (cd "$APP_LINK" && run_reload "$prev") >> "$RUN_LOG" 2>&1
     readyz_shows "$prev" >> "$RUN_LOG" 2>&1 && log "↩ switched back to ${prev:0:7}" || log "✗ switched back to ${prev:0:7}, but it is not ready either: check pm2 logs"
   fi
@@ -290,7 +263,6 @@ deploy() { # sha
 rebuild() { # the live commit, built again (e.g. after a NEXT_PUBLIC_* change in shared/.env)
   SHA="$(live_sha)"; STARTED=$SECONDS
   [ -n "$SHA" ] && [ -d "$RELEASES/$SHA" ] || { echo "Nothing is live to rebuild."; return 2; }
-  web_port_free_for_pm2 || return 1
   local rel="$RELEASES/$SHA" tmp="$RELEASES/$SHA.tmp" old="$RELEASES/$SHA.old" STEP="checkout"
   RUN_LOG="$LOGS/runs/$(date -u +%Y%m%dT%H%M%SZ)-rebuild-${SHA:0:7}.log"
   log "→ rebuilding the live ${SHA:0:7} on $APP_ENV; log: $RUN_LOG"
@@ -333,7 +305,7 @@ rollback() { # [sha]
   if [ -n "$target" ] && [ ! -d "$RELEASES/$target" ]; then target="$(ls -1 "$RELEASES" | grep "^$target" | grep -v '\.tmp$' | head -n 1)"; fi
   [ -n "$target" ] && [ -f "$RELEASES/$target/.ad-built" ] || { echo "No such kept release. Kept: $(ls -1 "$RELEASES" | grep -v '\.tmp$' | cut -c1-7 | tr '\n' ' ')"; return 2; }
   SHA="$target"; STARTED=$SECONDS; RUN_LOG="$LOGS/runs/$(date -u +%Y%m%dT%H%M%SZ)-rollback-${SHA:0:7}.log"
-  switch_to "$target"
+  switch_to "$target" || { log "✗ rollback to ${target:0:7} failed: cannot switch $APP_LINK (no write access to $(dirname "$APP_LINK")); nothing changed"; return 1; }
   (cd "$APP_LINK" && run_reload "$target") >> "$RUN_LOG" 2>&1
   if readyz_shows "$target" >> "$RUN_LOG" 2>&1; then
     echo "$target" > "$STATE/current"; echo "$prev" > "$STATE/previous"
@@ -355,7 +327,6 @@ case "$MODE" in
     echo "Kept:     $(ls -1t "$RELEASES" | grep -v '\.tmp$' | cut -c1-7 | tr '\n' ' ')"
     echo "Failed:   $(tail -n 5 "$FAILED" | cut -c1-7 | tr '\n' ' ')"
     echo "Readyz:   $(curl -fsS -m 5 "$READYZ" 2>/dev/null || echo 'no answer')"
-    echo "Web port: ${WEB_PORT:-3200} served by $(port_owner "${WEB_PORT:-3200}")"
     echo "Last:     $(tail -n 3 "$LOGS/autodeploy.log" 2>/dev/null)"
     exit 0 ;;
   pause) touch "$STATE/paused"; log "⏸ automatic deploys paused by $(id -un) (resume: $BIN/autodeploy.sh resume)"; exit 0 ;;

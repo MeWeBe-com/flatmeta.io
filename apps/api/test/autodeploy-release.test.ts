@@ -46,7 +46,7 @@ const exe = (file: string, body: string) => {
   chmodSync(file, 0o755);
 };
 
-function setup(envName: 'staging' | 'production' = 'staging', extraEnv: Record<string, string> = {}) {
+function setup(envName: 'staging' | 'production' = 'staging') {
   const home = mkdtempSync(path.join(tmpdir(), 'fm-ad-'));
   if (AS_ROOT) spawnSync('chown', ['65534:65534', home]);
   const base = path.join(home, 'web/site/private');
@@ -58,7 +58,7 @@ function setup(envName: 'staging' | 'production' = 'staging', extraEnv: Record<s
   mkdirSync(path.join(seed, 'scripts/autodeploy'), { recursive: true });
   for (const f of ['autodeploy.sh', 'git-askpass.sh', 'install.sh']) writeFileSync(path.join(seed, 'scripts/autodeploy', f), readFileSync(path.join(REPO, 'scripts/autodeploy', f)));
   writeFileSync(path.join(seed, 'scripts/print-env.mjs'), readFileSync(path.join(REPO, 'scripts/print-env.mjs')));
-  writeFileSync(path.join(seed, 'build.sh'), 'echo "$RELEASE_SHA" > BUILT\n');
+  writeFileSync(path.join(seed, 'build.sh'), 'echo "$RELEASE_SHA" > BUILT\n[ -f LOCK_LINK_DIR ] && chmod a-w ../.. || true\n');
   writeFileSync(path.join(seed, 'test.sh'), '[ ! -f FAIL_TESTS ]\n');
   writeFileSync(path.join(seed, '.gitignore'), '.env\nlogs\nBUILT\n.ad-built\n');
   if (AS_ROOT) spawnSync('chown', ['-R', '65534:65534', home]);
@@ -98,9 +98,6 @@ function setup(envName: 'staging' | 'production' = 'staging', extraEnv: Record<s
     AD_RELOAD_CMD: `sh ${home}/reload.sh`,
     AD_READYZ_TIMEOUT: '4',
     AD_READYZ_SLEEP: '0.2',
-    // The readyz stand-in holds WEB_PORT in this test process, so the web-port guard is stubbed ("free") by default.
-    AD_PORT_OWNER_CMD: 'echo free',
-    ...extraEnv,
   };
   servedFile = path.join(home, 'served');
   served = 'none';
@@ -220,23 +217,45 @@ describe('autodeploy (release folders)', { timeout: 180_000 }, () => {
     expect((await t.ad('status')).out).toMatch(/Live: +[0-9a-f]{40}/);
   });
 
-  it('a web port held outside this PM2 stops the deploy before anything is built or switched (22 Dec 2026)', async (ctx) => {
-    if (!existsSync('/proc/net/tcp')) ctx.skip(); // the guard reads Linux /proc; elsewhere it stays out of the way
-    // The real guard: WEB_PORT is held by this test process (the readyz stand-in), not by a PM2 web app, which is how
-    // cp2 looked when a web started outside the deploy's PM2 kept serving the old build after every switch.
-    const t = setup('staging', { AD_PORT_OWNER_CMD: '' });
+  it('a read-only app link folder stops the deploy before the build, and a failed switch never reloads (22 Dec 2026)', async () => {
+    // cp2: the ACL mask on private/ was r-x, `ln .../flatmeta.next` failed, the script carried on, reloaded the old
+    // release and rolled back at readyz. Now: no build while the link cannot be switched, and a failed switch stops.
+    const t = setup();
     await t.run(path.join(REPO, 'scripts/autodeploy/install.sh'), ['staging', t.base]);
-    const live = readlinkSync(t.app);
-    const next = t.push('next', { VERSION: '9\n' });
-    const first = await t.ad('--cron');
-    expect(first.code).toBe(1);
-    expect(readlinkSync(t.app)).toBe(live); // nothing switched
-    expect(existsSync(path.join(t.base, 'releases', next))).toBe(false); // nothing built
-    expect(t.state('failed-shas')).not.toContain(next); // not the commit's fault: the next cron run retries it
+    const one = t.push('one', { VERSION: '1\n' });
+    expect((await t.ad('--cron')).code).toBe(0);
+    expect(t.state('current')).toBe(one);
+    const log = () => readFileSync(path.join(t.base, 'shared/logs/autodeploy.log'), 'utf8');
+
+    // 1. The folder is read-only before the deploy: nothing is built, switched, reloaded or marked failed; said once.
+    chmodSync(t.base, 0o555);
+    const two = t.push('two', { VERSION: '2\n' });
+    expect((await t.ad('--cron')).code).toBe(1);
     await t.ad('--cron');
-    const log = readFileSync(path.join(t.base, 'shared/logs/autodeploy.log'), 'utf8');
-    expect(log.match(/not deploying: web port \d+ is held by/g)).toHaveLength(1); // said once, not every 2 minutes
-    expect((await t.ad('status')).out).toMatch(/Web port: \d+ served by (pid \d+|a process of user)/);
+    expect(readlinkSync(t.app)).toBe(`releases/${one}`);
+    expect(existsSync(path.join(t.base, 'releases', two))).toBe(false);
+    expect(t.state('failed-shas')).not.toContain(two);
+    expect(served).toBe(one);
+    expect(log().match(/not deploying: .* cannot create the release link/g)).toHaveLength(1);
+    // Fixed: the next cron run deploys it.
+    chmodSync(t.base, 0o755);
+    expect((await t.ad('--cron')).code).toBe(0);
+    expect(t.state('current')).toBe(two);
+    expect(served).toBe(two);
+
+    // 2. The folder turns read-only during the build: switch_to fails, so nothing is reloaded and the live link stays.
+    const three = t.push('three', { LOCK_LINK_DIR: '1' });
+    expect((await t.ad('--cron')).code).toBe(1);
+    expect(readlinkSync(t.app)).toBe(`releases/${two}`);
+    expect(existsSync(`${t.app}.next`)).toBe(false);
+    expect(served).toBe(two); // no reload of anything
+    expect(t.state('current')).toBe(two);
+    expect(t.state('failed-shas')).not.toContain(three);
+    expect(log()).toMatch(new RegExp(`${three.slice(0, 7)} not deployed: could not switch`));
+    expect(log()).not.toMatch(/failed at readyz after the switch/);
+    chmodSync(t.base, 0o755);
+    expect((await t.ad('--cron')).code).toBe(0); // already built: switched and live
+    expect(t.state('current')).toBe(three);
   });
 
   it('production waits for its own branch: creating or merging into it is the approval', async () => {
