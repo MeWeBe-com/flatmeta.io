@@ -46,7 +46,7 @@ const exe = (file: string, body: string) => {
   chmodSync(file, 0o755);
 };
 
-function setup(envName: 'staging' | 'production' = 'staging') {
+function setup(envName: 'staging' | 'production' = 'staging', extraEnv: Record<string, string> = {}) {
   const home = mkdtempSync(path.join(tmpdir(), 'fm-ad-'));
   if (AS_ROOT) spawnSync('chown', ['65534:65534', home]);
   const base = path.join(home, 'web/site/private');
@@ -98,6 +98,9 @@ function setup(envName: 'staging' | 'production' = 'staging') {
     AD_RELOAD_CMD: `sh ${home}/reload.sh`,
     AD_READYZ_TIMEOUT: '4',
     AD_READYZ_SLEEP: '0.2',
+    // The readyz stand-in holds WEB_PORT in this test process, so the web-port guard is stubbed ("free") by default.
+    AD_PORT_OWNER_CMD: 'echo free',
+    ...extraEnv,
   };
   servedFile = path.join(home, 'served');
   served = 'none';
@@ -215,6 +218,25 @@ describe('autodeploy (release folders)', { timeout: 180_000 }, () => {
     await t.ad('--cron');
     expect(t.state('current')).toBe(three);
     expect((await t.ad('status')).out).toMatch(/Live: +[0-9a-f]{40}/);
+  });
+
+  it('a web port held outside this PM2 stops the deploy before anything is built or switched (22 Dec 2026)', async (ctx) => {
+    if (!existsSync('/proc/net/tcp')) ctx.skip(); // the guard reads Linux /proc; elsewhere it stays out of the way
+    // The real guard: WEB_PORT is held by this test process (the readyz stand-in), not by a PM2 web app, which is how
+    // cp2 looked when a web started outside the deploy's PM2 kept serving the old build after every switch.
+    const t = setup('staging', { AD_PORT_OWNER_CMD: '' });
+    await t.run(path.join(REPO, 'scripts/autodeploy/install.sh'), ['staging', t.base]);
+    const live = readlinkSync(t.app);
+    const next = t.push('next', { VERSION: '9\n' });
+    const first = await t.ad('--cron');
+    expect(first.code).toBe(1);
+    expect(readlinkSync(t.app)).toBe(live); // nothing switched
+    expect(existsSync(path.join(t.base, 'releases', next))).toBe(false); // nothing built
+    expect(t.state('failed-shas')).not.toContain(next); // not the commit's fault: the next cron run retries it
+    await t.ad('--cron');
+    const log = readFileSync(path.join(t.base, 'shared/logs/autodeploy.log'), 'utf8');
+    expect(log.match(/not deploying: web port \d+ is held by/g)).toHaveLength(1); // said once, not every 2 minutes
+    expect((await t.ad('status')).out).toMatch(/Web port: \d+ served by (pid \d+|a process of user)/);
   });
 
   it('production waits for its own branch: creating or merging into it is the approval', async () => {

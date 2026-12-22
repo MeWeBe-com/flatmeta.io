@@ -22,7 +22,9 @@
 # A deploy: new folder → npm ci → build → tests → database backup → migrations (expand-only) → switch the symlink →
 # PM2 reload → /readyz must show the new commit (web and API) → smoke test. Any failure before the switch leaves the
 # live release untouched; any failure after it switches back. Either way the commit is recorded in failed-shas (cron
-# never retries it) and the admins get an email. Settings come from shared/.env only:
+# never retries it) and the admins get an email. Before any of this, the web port must be free or served by this
+# PM2's web app: a web started outside it (another user's PM2, or a bare `next start`) would keep serving the old
+# build, so the deploy stops there, says who holds the port, and retries on the next cron run. Settings come from shared/.env only:
 #   AUTO_DEPLOY=true|false      false: cron deploys nothing (manual deploys and the daily backup still run)
 #   DEPLOY_BRANCH=v2            staging: v2; production: production (merging v2 into it is the approval)
 #   DEPLOY_TESTS=quick|full|off quick (default): typecheck + web unit tests; full: also the API tests (needs
@@ -137,8 +139,63 @@ readyz_shows() { # sha: web and API both report it
     sleep "${AD_READYZ_SLEEP:-3}"
   done
   echo "readyz never showed $want (last answer: ${body:0:200})"
+  echo "web port ${WEB_PORT:-3200} is served by: $(port_owner "${WEB_PORT:-3200}")"
   return 1
 }
+# 22 Dec 2026: the web port must be served by THIS PM2's web app. A web started some other way (another user's PM2,
+# PM2_HOME, or a bare `next start`) keeps the port, so the reloaded web crash-loops on EADDRINUSE while the old build
+# keeps answering /readyz: the API showed the new commit, the web never did, and every deploy since f1087e9 rolled back.
+# Prints "free", "pm2" or a description of the foreign holder; exit 3 only for a foreign holder. Linux /proc only.
+port_owner() { # port
+  [ -n "${AD_PORT_OWNER_CMD:-}" ] && { $AD_PORT_OWNER_CMD "$1"; return; }
+  [ -r /proc/net/tcp ] || { echo unknown; return 0; }
+  local pm2json; pm2json="$(pm2 jlist 2>/dev/null || true)"
+  PM2_JSON="$pm2json" node - "$1" <<'NODE'
+const fs = require('node:fs');
+const port = Number(process.argv[2]);
+const inodes = new Map(); // listening socket inode -> uid
+for (const f of ['/proc/net/tcp', '/proc/net/tcp6']) {
+  let rows = [];
+  try { rows = fs.readFileSync(f, 'utf8').trim().split('\n').slice(1); } catch { continue; }
+  for (const r of rows) {
+    const c = r.trim().split(/\s+/);
+    if (c[3] === '0A' && parseInt(c[1].split(':').pop(), 16) === port) inodes.set(c[9], c[7]);
+  }
+}
+if (!inodes.size) { console.log('free'); process.exit(0); }
+const pids = fs.readdirSync('/proc').filter((d) => /^\d+$/.test(d));
+const ppid = (p) => { try { return fs.readFileSync(`/proc/${p}/stat`, 'utf8').split(') ')[1].split(' ')[1]; } catch { return null; } };
+const holds = (p) => { try { return fs.readdirSync(`/proc/${p}/fd`).some((fd) => { try { const l = fs.readlinkSync(`/proc/${p}/fd/${fd}`); return inodes.has(l.slice(8, -1)) && l.startsWith('socket:['); } catch { return false; } }); } catch { return false; } };
+let apps = [];
+try { apps = JSON.parse(process.env.PM2_JSON || '[]'); } catch { apps = []; }
+const ours = new Set(apps.filter((a) => /^flatmeta-web/.test(a.name) && a.pid).map((a) => String(a.pid)));
+// Our web app and its children (next start may fork) count as ours.
+for (let grew = true; grew; ) { grew = false; for (const p of pids) if (!ours.has(p) && ours.has(ppid(p))) { ours.add(p); grew = true; } }
+if ([...ours].some(holds)) { console.log('pm2'); process.exit(0); }
+const users = Object.fromEntries((() => { try { return fs.readFileSync('/etc/passwd', 'utf8').split('\n').map((l) => l.split(':')).map((c) => [c[2], c[0]]); } catch { return []; } })());
+const uid = [...inodes.values()][0];
+const who = pids.find(holds);
+if (!who) { console.log(`a process of user ${users[uid] ?? uid} that this user cannot inspect (another user's PM2 or a bare next start)`); process.exit(3); }
+const cmd = (() => { try { return fs.readFileSync(`/proc/${who}/cmdline`, 'utf8').split('\0').join(' ').trim().slice(0, 160); } catch { return '?'; } })();
+const cwd = (() => { try { return fs.readlinkSync(`/proc/${who}/cwd`); } catch { return '?'; } })();
+console.log(`pid ${who} (user ${users[uid] ?? uid}, not this PM2's web app): ${cmd} [cwd ${cwd}]`);
+process.exit(3);
+NODE
+}
+# Refuses a deploy while a foreign process holds the web port: nothing is built, switched or marked failed, so the
+# next cron run deploys as soon as the port is free. Says so once per holder, not every 2 minutes.
+web_port_free_for_pm2() {
+  local port="${WEB_PORT:-3200}" owner rc
+  owner="$(port_owner "$port")"; rc=$?
+  [ $rc -ne 3 ] && { rm -f "$STATE/port-blocked"; return 0; }
+  if [ "$(cat "$STATE/port-blocked" 2>/dev/null)" != "$owner" ]; then
+    echo "$owner" > "$STATE/port-blocked"
+    log "✗ not deploying: web port $port is held by $owner. Stop that process (pm2 delete it in its own PM2, or kill it), then run: $BIN/autodeploy.sh deploy"
+    notify aborted "Web port $port is held by a process outside this PM2 ($owner); the live release was not touched." port "$(live_sha)"
+  fi
+  return 1
+}
+
 run_smoke() {
   [ "${DEPLOY_SMOKE:-http}" = off ] && return 0
   [ -n "${AD_SMOKE_CMD:-}" ] && { $AD_SMOKE_CMD; return; }
@@ -171,6 +228,7 @@ self_update() { # keep bin/ in step with the release just deployed
 mark_failed() { grep -qx "$1" "$FAILED" || echo "$1" >> "$FAILED"; }
 
 deploy() { # sha
+  web_port_free_for_pm2 || return 1
   SHA="$1"; STARTED=$SECONDS
   local prev; prev="$(live_sha)"
   local rel="$RELEASES/$SHA" tmp="$RELEASES/$SHA.tmp" STEP="checkout"
@@ -232,6 +290,7 @@ deploy() { # sha
 rebuild() { # the live commit, built again (e.g. after a NEXT_PUBLIC_* change in shared/.env)
   SHA="$(live_sha)"; STARTED=$SECONDS
   [ -n "$SHA" ] && [ -d "$RELEASES/$SHA" ] || { echo "Nothing is live to rebuild."; return 2; }
+  web_port_free_for_pm2 || return 1
   local rel="$RELEASES/$SHA" tmp="$RELEASES/$SHA.tmp" old="$RELEASES/$SHA.old" STEP="checkout"
   RUN_LOG="$LOGS/runs/$(date -u +%Y%m%dT%H%M%SZ)-rebuild-${SHA:0:7}.log"
   log "→ rebuilding the live ${SHA:0:7} on $APP_ENV; log: $RUN_LOG"
@@ -296,6 +355,7 @@ case "$MODE" in
     echo "Kept:     $(ls -1t "$RELEASES" | grep -v '\.tmp$' | cut -c1-7 | tr '\n' ' ')"
     echo "Failed:   $(tail -n 5 "$FAILED" | cut -c1-7 | tr '\n' ' ')"
     echo "Readyz:   $(curl -fsS -m 5 "$READYZ" 2>/dev/null || echo 'no answer')"
+    echo "Web port: ${WEB_PORT:-3200} served by $(port_owner "${WEB_PORT:-3200}")"
     echo "Last:     $(tail -n 3 "$LOGS/autodeploy.log" 2>/dev/null)"
     exit 0 ;;
   pause) touch "$STATE/paused"; log "⏸ automatic deploys paused by $(id -un) (resume: $BIN/autodeploy.sh resume)"; exit 0 ;;
