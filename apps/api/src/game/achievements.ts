@@ -36,7 +36,7 @@ export interface AchievementDef {
 
 export const ACHIEVEMENTS: AchievementDef[] = [
   { key: 'first-flag', name: 'First Flag', description: 'Claim your first plot.', icon: 'flag', rarity: 'common', xp: 50, stat: 'plots_owned', threshold: 1, triggers: ['claim_plot'] },
-  { key: 'homesteader', name: 'Homesteader', description: 'Claim your free Homestead.', icon: 'home', rarity: 'common', xp: 25, special: true },
+  { key: 'homesteader', name: 'Homesteader', description: 'Claim your free first square.', icon: 'home', rarity: 'common', xp: 25, special: true },
   { key: 'landlord', name: 'Landlord', description: 'Own 10 cells of land.', icon: 'grid', rarity: 'rare', xp: 100, stat: 'cells_owned', threshold: 10, triggers: ['claim_plot'] },
   { key: 'baron', name: 'Baron', description: 'Own 50 cells of land.', icon: 'castle', rarity: 'epic', xp: 250, stat: 'cells_owned', threshold: 50, triggers: ['claim_plot'] },
   { key: 'magnate', name: 'Magnate', description: 'Own 200 cells of land.', icon: 'crown', rarity: 'legendary', xp: 500, stat: 'cells_owned', threshold: 200, triggers: ['claim_plot'] },

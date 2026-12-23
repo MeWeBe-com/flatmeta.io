@@ -8,7 +8,7 @@ export const metadata: Metadata = withSocial({ title: siteTitle('About FlatMeta'
 
 const STEPS = [
   ['Explore', 'Spin the globe. Every glowing tile is a plot: explorers, creators, local businesses and showcase brands. Zoom in to see their art.'],
-  ['Claim', 'Press Claim land and draw a rectangle of cells (each ≈120–190 m). Your first plot, up to 2×2 outside city centres, is free. More land is a one-time purchase.'],
+  ['Claim', 'Press Claim land and draw a rectangle of cells (each ≈120–190 m). Your first square is free; after that, land is $1 a square, a one-time purchase.'],
   ['Design', 'The Plot Designer drafts your page and original artwork from a one-line brief. Or upload your own.'],
   ['Play', 'Earn XP for exploring, liking, waving at neighbours and signing guestbooks. Complete quests, unlock badges and frames, climb your city’s leaderboard.'],
   ['Get found', 'Every plot is a fast, shareable page with rich previews, structured data for search engines, and an API and MCP server for AI agents.'],

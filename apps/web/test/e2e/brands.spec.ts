@@ -57,7 +57,7 @@ test('brands by city: index links every city, the city page lists its companies,
   await expect(page).toHaveURL(new RegExp(`/brands/city/${city.slug}$`));
   await expect(page.getByRole('heading', { level: 1, name: `Companies in ${city.name} on FlatMeta` })).toBeVisible();
   await expect(page.getByTestId('brands-city-intro')).toHaveText(`${city.count} companies headquartered in or near ${city.name} have land reserved next to their headquarters on the FlatMeta map. Each plot is unclaimed until the company verifies it.`);
-  await expect(page.getByTestId('brands-individual-cta').getByRole('link', { name: 'Your first plot is free.' })).toHaveAttribute('href', '/?claim');
+  await expect(page.getByTestId('brands-individual-cta').getByRole('link', { name: 'Your first square is free.' })).toHaveAttribute('href', '/?claim');
   const html = await (await request.get(`/brands/city/${city.slug}`)).text();
   expect(html).toMatch(new RegExp(`<link rel="canonical" href="[^"]+/brands/city/${city.slug}"`));
   // The search box keeps the city path.

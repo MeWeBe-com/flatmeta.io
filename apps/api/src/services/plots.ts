@@ -92,9 +92,9 @@ export async function quoteFor(user: User | null, rectIn: Rect, orgId?: string |
   const rect = validRect(rectIn);
   const plan = user ? await effectivePlan(user, orgId) : 'free';
   const homesteadAvailable = !orgId && (!user || !user.homesteadUsed);
-  const q = quote({ rect, prices: await getPrices(), plan, homesteadAvailable });
-  // Launch without payments: everything within the free allowance is free, anything beyond waits for payments.
+  // Launch without payments: the free allowance decides, not the first-square rule.
   const paid = paidCheckout();
+  const q = quote({ rect, plan, homesteadAvailable: paid && homesteadAvailable });
   let freeAllowance: QuoteResult['freeAllowance'] = null;
   let comingSoon = false;
   let bonus = false;
@@ -110,8 +110,8 @@ export async function quoteFor(user: User | null, rectIn: Rect, orgId?: string |
       q.free = false;
       comingSoon = true;
     }
-  } else if (user && !orgId && !q.free && user.bonusCells - user.bonusCellsUsed >= q.cells) {
-    // Paid land is on: referral bonus squares pay for a claim that fits in them entirely.
+  } else if (user && !orgId && !q.free && user.bonusCells - user.bonusCellsUsed >= q.cells - q.freeCells) {
+    // Paid land is on: referral bonus squares pay for the squares the free first square doesn't cover, if they all fit.
     q.free = true;
     q.discountCents = q.subtotalCents;
     q.totalCents = 0;

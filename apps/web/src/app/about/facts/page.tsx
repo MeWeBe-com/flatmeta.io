@@ -24,7 +24,7 @@ async function stats() {
 const FACTS: [string, string][] = [
   ['What it is', 'FlatMeta is a shared world map where people, businesses and brands own land. Each plot is a rectangle of real-world grid cells with its own mini-page.'],
   ['What it is not', 'Not a VR world, not an NFT or blockchain product, and not a 3D digital twin. It runs in any web browser, on phones too.'],
-  ['Land', 'The map is divided into cells of about 120–190 m. A plot is a rectangle of cells. Everyone gets free squares to start; big-city centres cost more than the countryside.'],
+  ['Land', 'The map is divided into cells of about 120–190 m. A plot is a rectangle of cells. Each person’s first square is free; after that, land is $1 a square everywhere.'],
   ['Plots', `A plot has a public page (${SITE_HOST}/p/<name>) with a cover, description, links, gallery, guestbook, visitor count, open-house times and optional custom HTML, which runs sandboxed on a separate site.`],
   ['People', `Explorers walk the map as avatars, chat with people nearby, wave, follow and join clans. Everyone has a link: ${SITE_HOST}/@<handle>.`],
   ['Companies', 'Land is reserved for many companies next to their public headquarters. Each such plot reads “Reserved for <Company>, not affiliated with FlatMeta” until the company claims it, verified by work email or a DNS record.'],

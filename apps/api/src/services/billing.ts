@@ -304,6 +304,10 @@ async function fulfilLand(order: Order) {
       }
     } else return;
   }
+  // Y3.0: a paid first plot had its first square free: that free square is now used.
+  if (order.userId && order.items.some((i) => i.type === 'land' && Number((i.meta as { freeCells?: number } | undefined)?.freeCells ?? 0) > 0)) {
+    await db.update(schema.users).set({ homesteadUsed: true }).where(eq(schema.users.id, order.userId));
+  }
   plot = await ensureCover(plot, order.userId);
   await afterClaim(plot, order.userId);
 }

@@ -1,4 +1,3 @@
-import { DEFAULT_TIERS, type Tier } from '../lib/pricing.js';
 import { audit } from '../lib/audit.js';
 import { visibleLogo } from '../companies/logos.js';
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
@@ -38,9 +37,9 @@ import { assertCanEditPlot, canEditPlot, ownersFor, plotView } from './views.js'
  * The land line on the Stripe page and receipt, in the site's own words: "4 squares of City land · My plot".
  * (3 Dec 2026 QA: it said "1 cell of S-tier land", an internal tier code the site never shows.)
  */
-export function landItemDescription(cells: number, tier: Tier, title: string): string {
-  const label = DEFAULT_TIERS.find((t) => t.tier === tier)?.label ?? tier;
-  return `${cells} square${cells === 1 ? '' : 's'} of ${label} land · ${title}`;
+/** The Stripe line: "4 squares at $1 (first square free) · My plot". */
+export function landItemDescription(cells: number, freeCells: number, title: string): string {
+  return `${cells} square${cells === 1 ? '' : 's'} at $1${freeCells > 0 ? ' (first square free)' : ''} · ${title}`;
 }
 
 export const RectSchema = z.object({
@@ -226,43 +225,52 @@ export async function applyPlotPatch(plot: Plot, patch: PlotPatchInput, actor: {
 }
 
 /**
- * Free land: within the free allowance (paid land off), paid by referral bonus squares, or the Homestead.
+ * Free land: within the free allowance (paid land off), the person's free first square (a one-square first plot),
+ * or referral bonus squares (with the free first square, if it applies, covering one of them).
  * Shared by REST (POST /v1/plots/claim) and MCP (claim_plot). Returns the new plot; the caller runs afterClaim.
  */
 export async function claimFreeLand(user: User, q: QuoteResult, title: string, orgId: string | null): Promise<Plot> {
-  if (!q.homesteadEligible) {
-    if (q.bonus) {
-      // Paid land is on: spend referral bonus squares first, atomically, so two claims can't spend them twice.
-      const [spent] = await db
-        .update(schema.users)
-        .set({ bonusCellsUsed: sql`${schema.users.bonusCellsUsed} + ${q.cells}` })
-        .where(and(eq(schema.users.id, user.id), sql`${schema.users.bonusCells} - ${schema.users.bonusCellsUsed} >= ${q.cells}`))
-        .returning({ id: schema.users.id });
-      if (!spent) throw badRequest('Your bonus squares were just used. Pick a smaller plot or pay for this one.');
+  const bonusCells = q.bonus ? q.cells - q.freeCells : 0;
+  // Spend first, atomically, so two parallel claims can't both use the free square or the same bonus squares.
+  if (q.freeCells > 0) {
+    const [marked] = await db
+      .update(schema.users)
+      .set({ homesteadUsed: true })
+      .where(and(eq(schema.users.id, user.id), eq(schema.users.homesteadUsed, false)))
+      .returning({ id: schema.users.id });
+    if (!marked) throw badRequest('Your free square has already been used. Every square is $1.');
+  }
+  const unmark = async () => {
+    if (q.freeCells > 0) await db.update(schema.users).set({ homesteadUsed: false }).where(eq(schema.users.id, user.id));
+  };
+  if (bonusCells > 0) {
+    const [spent] = await db
+      .update(schema.users)
+      .set({ bonusCellsUsed: sql`${schema.users.bonusCellsUsed} + ${bonusCells}` })
+      .where(and(eq(schema.users.id, user.id), sql`${schema.users.bonusCells} - ${schema.users.bonusCellsUsed} >= ${bonusCells}`))
+      .returning({ id: schema.users.id });
+    if (!spent) {
+      await unmark();
+      throw badRequest('Your bonus squares were just used. Pick a smaller plot or pay for this one.');
     }
-    const plot = await createPlot({ rect: q.rect, title, kind: 'standard', status: 'active', ownerUserId: user.id, ownerOrgId: orgId, tier: q.tier, countryCode: q.countryCode, regionSlug: q.regionSlug });
-    // Two claims at once could both fit on their own: check the total again now that this one exists.
+  }
+  // A one-square first plot is the person's Homestead (it can't be resold); anything else is ordinary land.
+  const kind = q.freeCells > 0 && q.cells === q.freeCells && !orgId ? 'homestead' : 'standard';
+  let plot: Plot;
+  try {
+    plot = await createPlot({ rect: q.rect, title, kind, status: 'active', ownerUserId: user.id, ownerOrgId: kind === 'homestead' ? null : orgId, tier: q.tier, countryCode: q.countryCode, regionSlug: q.regionSlug });
+  } catch (err) {
+    await unmark();
+    if (bonusCells > 0) await db.update(schema.users).set({ bonusCellsUsed: sql`greatest(0, ${schema.users.bonusCellsUsed} - ${bonusCells})` }).where(eq(schema.users.id, user.id));
+    throw err;
+  }
+  // Launch allowance (paid land off): two claims at once could both fit on their own, so check the total again.
+  if (!q.paidCheckout && !q.bonus) {
     const limit = freeLimitFor(user, orgId);
-    if (!q.bonus && (await ownedCells(user.id, orgId)) > limit) {
+    if ((await ownedCells(user.id, orgId)) > limit) {
       await db.delete(schema.plots).where(eq(schema.plots.id, plot.id));
       throw badRequest(`That would take you past your ${limit} free squares. Paid land is coming soon.`);
     }
-    if (!user.homeCountry && q.countryCode) await db.update(schema.users).set({ homeCountry: q.countryCode }).where(eq(schema.users.id, user.id));
-    return ensureCover(plot, user.id);
-  }
-  // Mark the homestead as used first so two parallel requests can't both get one.
-  const [marked] = await db
-    .update(schema.users)
-    .set({ homesteadUsed: true })
-    .where(and(eq(schema.users.id, user.id), eq(schema.users.homesteadUsed, false)))
-    .returning({ id: schema.users.id });
-  if (!marked) throw badRequest('Your free Homestead has already been claimed');
-  let plot: Plot;
-  try {
-    plot = await createPlot({ rect: q.rect, title, kind: 'homestead', status: 'active', ownerUserId: user.id, tier: q.tier, countryCode: q.countryCode, regionSlug: q.regionSlug });
-  } catch (err) {
-    await db.update(schema.users).set({ homesteadUsed: false }).where(eq(schema.users.id, user.id));
-    throw err;
   }
   if (!user.homeCountry && q.countryCode) await db.update(schema.users).set({ homeCountry: q.countryCode }).where(eq(schema.users.id, user.id));
   return ensureCover(plot, user.id);
@@ -523,7 +531,7 @@ export default async function plotRoutes(app: App) {
       config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
       schema: {
         tags: ['plots'],
-        summary: 'Claim a free Homestead or start checkout for paid land',
+        summary: 'Claim land: free for your first square, otherwise checkout at $1 a square',
         body: z.object({ rect: RectSchema, title: z.string().min(2).max(80).optional(), orgId: z.uuid().optional() }),
       },
     },
@@ -556,7 +564,7 @@ export default async function plotRoutes(app: App) {
         orgId: orgId ?? null,
         kind: 'land',
         plotId: plot.id,
-        items: [{ type: 'land', description: landItemDescription(q.cells, q.tier, title), amountCents: q.totalCents, meta: { rect: q.rect, tier: q.tier } }],
+        items: [{ type: 'land', description: landItemDescription(q.cells, q.freeCells, title), amountCents: q.totalCents, meta: { rect: q.rect, tier: q.tier, freeCells: q.freeCells } }],
         successPath: `/dashboard/plots/${plot.id}?welcome=1`,
         cancelPath: `/?claim=cancelled`,
       });

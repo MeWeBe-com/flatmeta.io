@@ -6,6 +6,14 @@ import { type Rect, cellToLngLat, rectCells, rectCenter, rectHeight, rectWidth }
 export type Tier = 'S' | 'A' | 'B' | 'C' | 'O';
 export const TIER_ORDER: Tier[] = ['S', 'A', 'B', 'C', 'O'];
 
+/**
+ * Y3.0 (23 Dec 2026, owner): land is $1 per square everywhere, and each person's first square is free, once.
+ * Zones (tiers) still exist for labels, leaderboards and the map, but no longer change the price.
+ */
+export const LAND_CELL_PRICE_CENTS = 100;
+/** Squares each person gets free, once (not organisations). */
+export const FREE_FIRST_CELLS = 1;
+
 export const DEFAULT_TIERS: { tier: Tier; label: string; priceCents: number; description: string }[] = [
   { tier: 'S', label: 'Icon', priceCents: 2500, description: 'The heart of a world-icon city' },
   { tier: 'A', label: 'Prime', priceCents: 900, description: 'Central areas of major cities' },
@@ -18,7 +26,7 @@ export const TIER_RADIUS_KM = { S: 2.5, A: 8, B: 25 } as const;
 
 export const PLANS = {
   free: { aiCredits: 3, maxPlots: 3, maxSide: 10, discount: 0 },
-  plus: { aiCredits: 30, maxPlots: 10, maxSide: 10, discount: 0.1 },
+  plus: { aiCredits: 30, maxPlots: 10, maxSide: 10, discount: 0 },
   business: { aiCredits: 100, maxPlots: 25, maxSide: 20, discount: 0 },
   brand: { aiCredits: 500, maxPlots: 100, maxSide: 20, discount: 0 },
   enterprise: { aiCredits: 2000, maxPlots: 1000, maxSide: 20, discount: 0 },
@@ -35,8 +43,8 @@ export type UpgradeKind = keyof typeof UPGRADES;
 export const LANDMARK_PRICE_CENTS = 99000;
 /** GL3b: the price of claiming a reserved company plot right now (0 = a free claim; see COMPANY_CLAIM_PRICE_CENTS). */
 export const claimPriceCents = () => config.COMPANY_CLAIM_PRICE_CENTS;
-export const MIN_CHARGE_CENTS = 200;
-export const HOMESTEAD_MAX_CELLS = 4;
+/** The free first plot is a single square (Y3.0); a bigger first plot pays for every square but one. */
+export const HOMESTEAD_MAX_CELLS = FREE_FIRST_CELLS;
 
 export const SUBSCRIPTION_PRICES = {
   plus: { month: 500, year: 4800 },
@@ -73,8 +81,8 @@ export function tierOfRect(r: Rect): Tier {
 
 export interface QuoteInput {
   rect: Rect;
-  prices: Record<Tier, number>;
   plan: PlanKey;
+  /** The person has not used their free first square yet (always false for an organisation). */
   homesteadAvailable: boolean;
 }
 
@@ -87,26 +95,28 @@ export interface Quote {
   subtotalCents: number;
   discountCents: number;
   totalCents: number;
+  /** The person's free first square applies to this plot (the plot may still cost $1 per other square). */
   homesteadEligible: boolean;
+  /** Squares of this plot that are free (0 or 1). */
+  freeCells: number;
+  /** Nothing to pay: the whole plot is covered (a single first square, bonus squares or the launch allowance). */
   free: boolean;
   tooLarge: boolean;
   maxSide: number;
 }
 
-export function homesteadEligible(tier: Tier, cells: number): boolean {
-  if (tier === 'S') return false;
-  if (tier === 'A') return cells === 1;
-  return cells <= HOMESTEAD_MAX_CELLS;
+/** $1 a square; the first square of a person's first plot is free. 1 square → free, 2×2 → $3, 3×3 → $8. */
+export function landTotalCents(cells: number, firstSquareFree: boolean): number {
+  return Math.max(0, cells - (firstSquareFree ? FREE_FIRST_CELLS : 0)) * LAND_CELL_PRICE_CENTS;
 }
 
-export function quote({ rect, prices, plan, homesteadAvailable }: QuoteInput): Quote {
+export function quote({ rect, plan, homesteadAvailable }: QuoteInput): Quote {
   const cells = rectCells(rect);
   const tier = tierOfRect(rect);
-  const unitCents = prices[tier];
+  const unitCents = LAND_CELL_PRICE_CENTS;
   const subtotalCents = cells * unitCents;
-  const discountCents = Math.round(subtotalCents * PLANS[plan].discount);
-  const eligible = homesteadAvailable && homesteadEligible(tier, cells);
-  const totalCents = eligible ? 0 : Math.max(MIN_CHARGE_CENTS, subtotalCents - discountCents);
+  const freeCells = homesteadAvailable ? Math.min(FREE_FIRST_CELLS, cells) : 0;
+  const totalCents = landTotalCents(cells, freeCells > 0);
   const maxSide = PLANS[plan].maxSide;
   return {
     cells,
@@ -115,10 +125,11 @@ export function quote({ rect, prices, plan, homesteadAvailable }: QuoteInput): Q
     tier,
     unitCents,
     subtotalCents,
-    discountCents: eligible ? subtotalCents : discountCents,
+    discountCents: subtotalCents - totalCents,
     totalCents,
-    homesteadEligible: eligible,
-    free: eligible,
+    homesteadEligible: freeCells > 0,
+    freeCells,
+    free: totalCents === 0,
     tooLarge: rectWidth(rect) > maxSide || rectHeight(rect) > maxSide,
     maxSide,
   };

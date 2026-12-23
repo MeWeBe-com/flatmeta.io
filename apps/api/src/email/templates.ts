@@ -1,10 +1,10 @@
 import { config, paidCheckout } from '../config.js';
 
-/** One free-land rule everywhere: with paid checkout on, the free Homestead plot (pricing.ts HOMESTEAD_MAX_CELLS);
- * before payments open, the FREE_LAND_CELLS allowance. Matches /pricing and the terms. */
+/** One free-land rule everywhere: with paid checkout on, $1 a square with the first square free (pricing.ts, Y3.0);
+ * before payments open, the FREE_LAND_CELLS allowance. Matches /pricing and the terms. Fixed wording only. */
 function freeLandSentence(freeCells: number): string {
   return paidCheckout()
-    ? 'Your first plot is free: up to 2×2 squares outside city centres.'
+    ? 'Your first square of land is free. After that, land is $1 a square.'
     : `Your first ${freeCells} squares of the world map are free.`;
 }
 

@@ -11,10 +11,10 @@ import { PageShell } from '@/components/site-chrome';
 const COMPANY = COMPANY_NAME;
 const COUNTRY = COMPANY_COUNTRY;
 const CONTACT = CONTACT_EMAIL;
-const UPDATED = '7 December 2026';
+const UPDATED = '23 December 2026';
 const LAND_TERMS = PAID_CHECKOUT
-  ? 'Each verified account may claim one free Homestead plot (up to 4 cells outside city centres, or 1 cell in a prime area). Other land is a one-time purchase priced per cell by zone, shown before you pay.'
-  : `At launch, payments are not open yet: each verified account (and each organisation) may claim up to ${FREE_LAND_CELLS} squares of land for free. When paid land opens, land you already hold stays yours, and new land is a one-time purchase priced per cell by zone, shown before you pay.`;
+  ? 'Each verified account’s first square of land is free, once. Other land is a one-time purchase at $1 a square, the same everywhere on the map, shown before you pay. Organisations pay for every square.'
+  : `At launch, payments are not open yet: each verified account (and each organisation) may claim up to ${FREE_LAND_CELLS} squares of land for free. When paid land opens, land you already hold stays yours, and new land is a one-time purchase at $1 a square, shown before you pay.`;
 
 type Section = [heading: string, paragraphs: string[]];
 const DOCS: Record<string, { title: string; description: string; intro: string; sections: Section[] }> = {

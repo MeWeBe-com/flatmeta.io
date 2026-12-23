@@ -555,7 +555,7 @@ export function WorldExperience({ stats }: { stats: { plots: number; showcase: n
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <p className="font-display font-bold leading-tight">{t('app.tagline')}</p>
-                  <p className="text-xs muted mt-0.5">Your first plot is free.</p>
+                  <p className="text-xs muted mt-0.5">Your first square is free.</p>
                 </div>
                 <button type="button" className="icon-btn size-9 shrink-0 -mr-1 -mt-1" aria-label="Close the welcome card" onClick={() => setPhoneCardClosed(true)}><X size={14} /></button>
               </div>
@@ -729,7 +729,7 @@ export function WorldExperience({ stats }: { stats: { plots: number; showcase: n
             <div>
               {/* Not a heading: the page's <h1> already says this (site fixes 9 Dec 2026, fix 2). */}
               <p className="font-display font-bold text-lg leading-tight">{t('app.tagline')}</p>
-              <p className="text-sm muted mt-1">Explore glowing plots around the globe, then claim your own. Your first plot is free.</p>
+              <p className="text-sm muted mt-1">Explore glowing plots around the globe, then claim your own. Your first square is free.</p>
             </div>
           </div>
           <div className="flex gap-2 mt-3">

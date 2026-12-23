@@ -198,6 +198,8 @@ export interface Quote {
   discountCents: number;
   totalCents: number;
   homesteadEligible: boolean;
+  /** Squares of this plot that are free: 1 when it is the person's first claim (Y3.0), else 0. */
+  freeCells?: number;
   free: boolean;
   tooLarge: boolean;
   maxSide: number;
