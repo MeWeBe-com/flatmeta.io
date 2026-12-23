@@ -1,10 +1,11 @@
 import { backfillLogos, type LogoRun } from './logos.js';
+import { upgradeCompanyArt } from './photos.js';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { config, companyLandEnabled } from '../config.js';
 import { db, schema } from '../db/client.js';
 import type { Plot } from '../db/schema.js';
 import { heuristicModeration } from '../ai/moderation.js';
-import { nearestCity, resolveCountry } from '../lib/geo.js';
+import { allCountries, nearestCity, resolveCountry } from '../lib/geo.js';
 import { logger } from '../lib/logger.js';
 import { safeUrl } from '../lib/markdown.js';
 import { key, redis } from '../lib/redis.js';
@@ -124,6 +125,8 @@ export interface CountryRun {
   skipped: { name: string; reason: string }[];
   verified: number;
   logos?: LogoRun;
+  /** Y3.0: new plots that got the company's own photo as their cover. */
+  photos?: number;
 }
 
 /** Fetches a country's companies (stored with source and licence) and creates up to `take` reserved plots. */
@@ -200,6 +203,8 @@ export async function processCountry(country: string, take: number, opts: { fetc
       })
       .where(eq(schema.plots.id, plot.id));
     await db.update(schema.companySources).set({ status: 'created', plotId: plot.id }).where(eq(schema.companySources.id, row.id));
+    // Y3.0: a real picture of the company (its free Wikidata/Commons image) instead of the sector pattern.
+    if (!opts.skipLogos) run.photos = (run.photos ?? 0) + ((await upgradeCompanyArt(plot, row.sourceId)) === 'photo' ? 1 : 0);
     run.created.push(row.name);
     createdIds.push(plot.id);
   }
@@ -234,6 +239,11 @@ const createdIn = async (iso: string) =>
   )[0]?.n ?? 0;
 
 const list = (s: string) => s.split(',').map((c) => c.trim().toUpperCase()).filter((c) => /^[A-Z]{2}$/.test(c));
+/** Y3.0: COMPANY_LAND_COUNTRIES=all → every country on the map (the same list the seed puts in the countries table). */
+export async function rotation(): Promise<string[]> {
+  if (config.COMPANY_LAND_COUNTRIES.trim().toLowerCase() !== 'all') return list(config.COMPANY_LAND_COUNTRIES);
+  return [...new Set(allCountries().map((c) => c.code.toUpperCase()).filter((c) => /^[A-Z]{2}$/.test(c)))].sort();
+}
 
 /**
  * The daily job. First the top COMPANY_LAND_FIRST_PER_COUNTRY companies in each COMPANY_LAND_FIRST_COUNTRIES country;
@@ -259,7 +269,7 @@ export async function runCompanyLand(opts: { fetcher?: typeof fetch; force?: boo
       }
     }
     if (!firstPending && config.COMPANY_LAND_PER_DAY > 0) {
-      const all = list(config.COMPANY_LAND_COUNTRIES);
+      const all = await rotation();
       const day = Math.floor((opts.now ?? new Date()).getTime() / 86400_000);
       let budget = config.COMPANY_LAND_PER_DAY;
       for (let i = 0; i < Math.min(all.length, opts.maxCountries ?? 4) && budget > 0; i++) {

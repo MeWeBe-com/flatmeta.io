@@ -153,7 +153,7 @@ let wmQueue: Promise<unknown> = Promise.resolve();
 let wmGapMs = 120;
 /** Tests set the gap to 0. */
 export const setWikimediaGap = (ms: number) => (wmGapMs = ms);
-function wikimedia(url: string, maxBytes: number, accept: string) {
+export function wikimedia(url: string, maxBytes: number, accept: string) {
   const run = wmQueue.then(async () => {
     for (let attempt = 0; ; attempt++) {
       if (wmGapMs) await new Promise((r) => setTimeout(r, wmGapMs));
@@ -168,21 +168,21 @@ function wikimedia(url: string, maxBytes: number, accept: string) {
   wmQueue = run.catch(() => undefined);
   return run;
 }
-const json = async (url: string) => {
+export const json = async (url: string) => {
   const r = await wikimedia(url, 2_000_000, 'application/json');
   if (r.status !== 200) throw new Error(`${new URL(url).hostname} ${r.status}`);
   return JSON.parse(r.body.toString('utf8')) as Record<string, unknown>;
 };
-const stripHtml = (s: string) => s.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+export const stripHtml = (s: string) => s.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
 
 type Claims = Record<string, { mainsnak?: { datavalue?: { value?: unknown } } }[]>;
-async function entityClaims(qids: string[]): Promise<Record<string, Claims>> {
+export async function entityClaims(qids: string[]): Promise<Record<string, Claims>> {
   const d = await json(`https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=claims&ids=${qids.join('|')}`);
   const out: Record<string, Claims> = {};
   for (const [id, e] of Object.entries((d.entities ?? {}) as Record<string, { claims?: Claims }>)) out[id] = e.claims ?? {};
   return out;
 }
-const firstString = (c: Claims, p: string) => {
+export const firstString = (c: Claims, p: string) => {
   const v = c[p]?.[0]?.mainsnak?.datavalue?.value;
   return typeof v === 'string' ? v : null;
 };

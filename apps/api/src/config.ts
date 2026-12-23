@@ -118,9 +118,14 @@ const schema = z.object({
   // First: the top N companies in each of these countries (ones the curated showcase doesn't cover yet).
   COMPANY_LAND_FIRST_COUNTRIES: z.string().default('CA,MX,IT,NL,SE,CH,KR,SG,ZA,NG'),
   COMPANY_LAND_FIRST_PER_COUNTRY: z.coerce.number().int().min(1).max(500).default(50),
-  // Then: this many new companies a day, rotating through these countries.
+  // Then: this many new companies a day, rotating through these countries. Y3.0: "all" (the default) is every
+  // country on the map, so company land keeps growing worldwide; a comma list limits it.
   COMPANY_LAND_PER_DAY: z.coerce.number().int().min(0).max(1000).default(40),
-  COMPANY_LAND_COUNTRIES: z.string().default('US,GB,DE,FR,JP,IN,BR,AU,ES,AE,CA,MX,IT,NL,SE,CH,KR,SG,ZA,NG,PL,BE,AT,DK,NO,FI,IE,PT,AR,CL,CO,TR,IL,SA,EG,KE,ID,TH,VN,PH,MY,NZ,TW,HK,CN,CZ,GR,HU,RO,PE'),
+  COMPANY_LAND_COUNTRIES: z.string().default('all'),
+  // Y3.0: covers from the company's own free-licence Wikidata/Commons image (mostly its headquarters), with credit.
+  COMPANY_LAND_PHOTOS: bool.default(true),
+  // Y3.0: without a free photo, queue a company-specific prompt for the Google Flow pipeline (EXTERNAL_IMAGE_DIR).
+  COMPANY_LAND_EXTERNAL_ART: bool.default(false),
   // Passing the automatic location check makes a plot visible; failing ones wait for an admin.
   COMPANY_LAND_AUTO_VERIFY: bool.default(true),
   // H1: small official logos on company plots (badge only). false hides every logo at once.

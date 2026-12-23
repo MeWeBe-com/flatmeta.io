@@ -70,6 +70,8 @@ export type ShowcaseInfo = {
   wikidataId?: string;
   /** H1: the small official logo (badge only), where it came from, and whether it is hidden. */
   logo?: { url: string; source: 'wikidata' | 'website'; sourceUrl: string; license: string | null; author: string | null; fill?: number };
+  /** Y3.0: the cover is the company's own free-licence image from Wikimedia Commons (credited on the plot page). */
+  photo?: { url: string; source: 'commons'; sourceUrl: string; license: string; author: string | null; file: string };
   logoHidden?: boolean;
   logoHiddenReason?: string | null;
 };
