@@ -22,7 +22,7 @@ export function PlotOfTheDay({ onOpen }: { onOpen: (plotId: string, at: { lat: n
     <section aria-label="Plot of the Day" className="glass rounded-2xl p-3" data-testid="plot-of-the-day">
       <h2 className="text-sm font-semibold inline-flex items-center gap-2 text-[var(--color-gold)]"><Sun size={14} /> Plot of the Day</h2>
       <button type="button" className="mt-2 w-full text-left rounded-xl px-2 py-1.5 hover:bg-white/5 flex items-center gap-2" onClick={() => onOpen(p.id, { lat: p.centerLat, lng: p.centerLng })}>
-        {p.thumbUrl && <img src={p.thumbUrl} alt="" className="size-10 rounded-lg object-cover shrink-0" />}
+        {p.thumbUrl && <img src={p.thumbUrl} alt="" className="size-10 rounded-lg object-cover shrink-0" onError={(e) => (e.currentTarget.style.display = 'none')} />}
         <span className="min-w-0 flex-1">
           <span className="block text-sm truncate">{p.title}</span>
           <span className="block text-xs muted truncate">{p.ownerUsername ? `by @${p.ownerUsername} · ` : ''}most loved today</span>

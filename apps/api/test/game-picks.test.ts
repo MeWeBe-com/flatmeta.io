@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { db, pool, schema } from '../src/db/client.js';
 import { closeRedis, key, redis } from '../src/lib/redis.js';
 import { dayKey } from '../src/game/dates.js';
@@ -13,7 +13,11 @@ let app: App;
 beforeAll(async () => {
   app = await getApp();
 });
+const made: string[] = [];
 afterAll(async () => {
+  // The e2e stack shares this database: don't leave a plot with 900,000 visits (and no image files) to win there.
+  if (made.length) await db.delete(schema.plotVisitDays).where(inArray(schema.plotVisitDays.plotId, made));
+  await redis.del(key('game', 'potd', dayKey()));
   await app.close();
   await pool.end();
   await closeRedis();
@@ -35,6 +39,7 @@ describe('Plot of the Day', () => {
     const winner = await publishedPlot();
     const qa = await publishedPlot(`flatmeta-qa-${randomUUID().slice(0, 8)}@euploading.com`);
     // Lots of visits today: the QA plot even more, but it may never win.
+    made.push(winner.plot.id, qa.plot.id);
     await db.insert(schema.plotVisitDays).values([{ plotId: winner.plot.id, day: dayKey(), visits: 900000 }, { plotId: qa.plot.id, day: dayKey(), visits: 990000 }]);
     const fan = await login();
     expect((await app.inject({ method: 'POST', url: `/v1/plots/${winner.plot.id}/like`, headers: fan.headers })).statusCode).toBe(200);

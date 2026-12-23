@@ -95,6 +95,8 @@ describe('company photos (Y3.0)', () => {
     // A second run leaves it alone; a cover someone chose is never replaced.
     expect((await backfillCompanyPhotos({ apply: true, country: 'ZW' })).photo).toBe(0);
     setHop(null);
+    // The e2e stack shares this database: a made-up company must not show up on its /brands.
+    await db.delete(schema.plots).where(eq(schema.plots.id, plot!.id));
   });
 
   it('the Google Flow prompt is specific to the company and its city, and asks for no logos or text', () => {
