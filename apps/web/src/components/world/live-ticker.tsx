@@ -25,6 +25,10 @@ export function describeActivity(a: Activity): string {
       return `${what} is in the Spotlight`;
     case 'beacon':
       return `${what} lit a Beacon`;
+    case 'plot_of_the_day':
+      return `${what} is today’s Plot of the Day`;
+    case 'weekly_top10':
+      return `This week’s Top 10 explorers are in: ${a.payload.winners?.slice(0, 3).map((u) => `@${u}`).join(', ') ?? ''}`;
     default:
       return `${who} · ${what}`;
   }

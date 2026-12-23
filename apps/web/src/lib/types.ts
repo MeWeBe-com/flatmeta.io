@@ -224,7 +224,7 @@ export interface Activity {
   countryCode: string | null;
   lat: number | null;
   lng: number | null;
-  payload: { title?: string; slug?: string; cells?: number; name?: string; rarity?: string; kind?: string };
+  payload: { title?: string; slug?: string; cells?: number; name?: string; rarity?: string; kind?: string; winners?: string[] };
   createdAt: string;
   actor: { id: string; username: string; displayName: string; avatarUrl: string | null; level: number } | null;
   flag: string | null;

@@ -219,7 +219,9 @@ export async function applyPlotPatch(plot: Plot, patch: PlotPatchInput, actor: {
   }
   // H3: every content change is recorded: who, which plot, which fields.
   await audit(actor.id || null, 'plot.edit', 'plot', plot.id, { fields: Object.keys(patch).filter((k) => (patch as Record<string, unknown>)[k] !== undefined) });
-  const game = actor.id ? await recordAction(actor.id, 'edit_plot', { ref: plot.id, noXp: true }) : null;
+  // Y3.0: decorating land earns XP (once per plot per day, 3 a day); staff editing someone else's plot earn nothing.
+  const own = !!actor.id && (plot.ownerUserId === actor.id || !!plot.ownerOrgId); // org plots: only members can edit them
+  const game = actor.id ? await recordAction(actor.id, 'edit_plot', { ref: plot.id, noXp: !own }) : null;
   plotIndexChanged(updated!.slug, 'edit');
   return { plot: updated!, game, ...(customHtml ? { customHtml } : {}) };
 }

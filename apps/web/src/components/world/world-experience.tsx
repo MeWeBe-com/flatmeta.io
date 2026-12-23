@@ -28,6 +28,7 @@ import { AVATAR_MIN_ZOOM, webglAvailable } from '../map/constants';
 import { NoWebglNotice } from '../map/no-webgl';
 import { NearbyCard } from './nearby-card';
 import { HappeningNow } from './happening-now';
+import { PlotOfTheDay } from './plot-of-the-day';
 import { ErrorBoundary } from '../error-boundary';
 import { LEVEL_ZOOM, LevelSwitch, type Level } from './level-switch';
 import { LiveTicker } from './live-ticker';
@@ -751,6 +752,12 @@ export function WorldExperience({ stats }: { stats: { plots: number; showcase: n
           </div>
         </div>
       )}
+          <PlotOfTheDay
+            onOpen={(id, at) => {
+              setOpenPlot(id);
+              map.current?.flyTo(at.lng, at.lat, 17);
+            }}
+          />
           <HappeningNow
             onOpen={(id, at) => {
               setOpenPlot(id);

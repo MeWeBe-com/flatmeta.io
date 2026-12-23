@@ -69,6 +69,9 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { key: 'clan-member', name: 'Together', description: 'Join a clan.', icon: 'users', rarity: 'common', xp: 30, special: true },
   { key: 'ten-strong', name: 'Ten Strong', description: 'Lead a clan with 10 members.', icon: 'castle', rarity: 'epic', xp: 200, special: true },
   { key: 'first-sale', name: 'Dealmaker', description: 'Sell a plot on the marketplace.', icon: 'gem', rarity: 'rare', xp: 100, special: true },
+  // Y3.0: the daily and weekly loops (game/picks.ts).
+  { key: 'plot-of-the-day', name: 'Plot of the Day', description: 'Have the plot people loved most in a day.', icon: 'sun', rarity: 'rare', xp: 100, special: true },
+  { key: 'weekly-top-10', name: 'Top 10 of the Week', description: 'Finish a week in the top 10 explorers by XP.', icon: 'trophy', rarity: 'epic', xp: 150, special: true },
   { key: 'level-10', name: 'Pathfinder', description: 'Reach level 10.', icon: 'star', rarity: 'rare', xp: 0, stat: 'level', threshold: 10 },
   { key: 'level-25', name: 'Cartographer Supreme', description: 'Reach level 25.', icon: 'stars', rarity: 'legendary', xp: 0, stat: 'level', threshold: 25 },
 ];

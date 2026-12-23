@@ -112,6 +112,10 @@ export async function takedownSla(now = new Date()) {
 
 export const JOBS: Record<string, { every?: number; pattern?: string; run: () => Promise<unknown> }> = {
   'expire-holds': { every: 5 * 60_000, run: expireHolds },
+  // Y3.0: the daily and weekly loops: Plot of the Day just after midnight UTC (re-tried hourly while there is none
+  // yet), and last week's Top 10 badges on Monday morning.
+  'plot-of-the-day': { pattern: '3 * * * *', run: async () => (await import('../game/picks.js')).plotOfTheDay() },
+  'weekly-top10': { pattern: '9 0 * * 1', run: async () => (await import('../game/picks.js')).rewardWeeklyTop10() },
   // G11: weekly owner email, Mondays, hourly batches until everyone due has had theirs.
   'weekly-digest': { pattern: '37 * * * 1', run: async () => (await import('../services/weekly-digest.js')).sendWeeklyDigests() },
   // G12: reserved company land from Wikidata, daily at 04:13 UTC (COMPANY_LAND_ENABLED; auto = staging + production).
