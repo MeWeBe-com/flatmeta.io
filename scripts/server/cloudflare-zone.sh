@@ -6,7 +6,7 @@
 #   CLOUDFLARE_API_TOKEN=… bash scripts/server/cloudflare-zone.sh              # does it
 #
 # The token: Cloudflare → My Profile → API Tokens → Create token → "Create custom token", name "FlatMeta-DNS",
-# permissions Zone · Zone Settings · Edit, Zone · DNS · Edit, Zone · Email Routing Rules · Edit, limited to the
+# permissions Zone · Zone Settings · Edit, Zone · DNS · Edit, Zone · Email Routing Rules · Edit, Zone · Transform Rules · Edit, limited to the
 # zone flatmeta.io. Type it in the shell only (never in a file or chat). The script never prints it.
 #
 # What it does (each step prints OK, SKIP or FAIL; safe to run again):
@@ -15,6 +15,9 @@
 #   3. Email Routing: on (Cloudflare adds its MX and SPF records); the routing rules need a verified inbox, see below
 #   4. DMARC: adds _dmarc TXT "v=DMARC1; p=none; rua=mailto:dmarc@<zone>; fo=1" if there is none
 #   5. SPF: adds "v=spf1 include:_spf.mx.cloudflare.net ~all" on the apex if there is no SPF record yet
+#   5b. Visitor location headers (Managed Transform): on, so the map opens on the visitor's city (cf-iplatitude,
+#      cf-iplongitude, cf-ipcity). Off, every visitor starts at their country's centre (Y3.0, 23 Dec 2026). Needs the
+#      token permission Zone · Transform Rules · Edit as well.
 #   6. prints the state, then the one click left: the routing rules (hello@, support@, dmarc@, admin@ → an inbox)
 set -euo pipefail
 
@@ -84,6 +87,17 @@ echo "== 4. DMARC"
 upsert_txt "_dmarc.$ZONE" "v=DMARC1; p=none; rua=mailto:dmarc@$ZONE; fo=1" '^v=DMARC1' "DMARC"
 echo "== 5. SPF"
 upsert_txt "$ZONE" "v=spf1 include:_spf.mx.cloudflare.net ~all" '^v=spf1' "SPF"
+
+echo "== 5b. Visitor location headers (the map opens on the visitor's city)"
+mh="$(cf GET "/zones/$ZID/managed_headers")"
+if [ "$(js '(r.result&&r.result.managed_request_headers||[]).some(h=>h.id==="add_visitor_location_headers"&&h.enabled)' <<<"$mh")" = true ]; then ok "already on"
+elif [ "$DRY" = 1 ]; then dry "turn on the Managed Transform 'Add visitor location headers'"
+else
+  res="$(cf PATCH "/zones/$ZID/managed_headers" '{"managed_request_headers":[{"id":"add_visitor_location_headers","enabled":true}],"managed_response_headers":[]}')"
+  if [ "$(js '(r.result&&r.result.managed_request_headers||[]).some(h=>h.id==="add_visitor_location_headers"&&h.enabled)' <<<"$res")" = true ]; then ok "turned on"
+  else fail "could not turn it on ($(js '(r.errors||[]).map(e=>e.message).join("; ")' <<<"$res")): Rules → Transform Rules → Managed Transforms → Add visitor location headers → on, by hand"; fi
+fi
+echo "      Check: curl -s https://www.$ZONE/api/v1/me/approx-location  → \"source\":\"ip\" with your city (\"country\" = still off)"
 
 echo "== 6. Left to do (one click-path, needs your inbox)"
 echo "      Cloudflare → $ZONE → Email → Email Routing → Destination addresses → add the owner's inbox and click the"

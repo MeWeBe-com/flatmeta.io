@@ -79,6 +79,11 @@ describe('spawn order', () => {
     expect(pickSpawn({ server: null, device: null })).toMatchObject({ source: 'home', zoom: 2.2 }); // no location: the World
     expect(pickSpawn({ server: null, device: null })).toMatchObject({ source: 'home', lat: HOME_PLAZA.lat, lng: HOME_PLAZA.lng });
   });
+  it('Y3.0: a signed-in player with land starts on it, before the saved spot or this device', () => {
+    const s = pickSpawn({ server: { ...ip, source: 'land', approximate: false, lat: 51.5, lng: -0.12 }, device: { lat: 40.4, lng: -3.7 } });
+    expect(s).toMatchObject({ source: 'land', lat: 51.5, lng: -0.12, zoom: 16.5, approximate: false });
+    expect(wantsPrecise(s)).toBe(false); // their land, not "where are you?"
+  });
   it('ignores broken or empty positions instead of spawning somewhere random', () => {
     expect(pickSpawn({ server: { ...ip, lat: NaN }, device: { lat: 0, lng: 0 } }).source).toBe('home');
     expect(pickSpawn({ server: null, device: { lat: 99, lng: 10 } }).source).toBe('home');
