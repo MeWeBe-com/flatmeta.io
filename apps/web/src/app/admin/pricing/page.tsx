@@ -23,7 +23,7 @@ export default function AdminPricing() {
   return (
     <div className="space-y-6 max-w-3xl">
       <h1 className="text-3xl font-bold">Land pricing</h1>
-      <p className="text-sm muted">Price per cell by zone tier. Changes apply to new quotes immediately. Subscription prices are managed as Stripe Prices (see .env).</p>
+      <p className="text-sm muted">Land is $1 a square everywhere and each person’s first square is free (Y3.0, set in code: apps/api/src/lib/pricing.ts). The zone prices below are no longer used for land. Subscription prices are managed as Stripe Prices (see .env).</p>
       <div className="space-y-2">
         {tiers.map((t, i) => (
           <div key={t.tier} className="surface p-4 grid grid-cols-[48px_1fr_1fr_140px] gap-3 items-center">

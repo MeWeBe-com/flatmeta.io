@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = withSocial({
   title: 'Pricing',
-  description: PAID_CHECKOUT ? 'Free Homestead plot for everyone. Buy land by the cell, boost your plot, or get Plus, Business or Brand.' : `Claim up to ${FREE_LAND_CELLS} squares of the world map for free. Everything free works today; paid plans open later.`,
+  description: PAID_CHECKOUT ? 'Land is $1 a square and your first square is free. Boost your plot, or get Plus, Business or Brand.' : `Claim up to ${FREE_LAND_CELLS} squares of the world map for free. Everything free works today; paid plans open later.`,
   alternates: { canonical: '/pricing' },
 });
 

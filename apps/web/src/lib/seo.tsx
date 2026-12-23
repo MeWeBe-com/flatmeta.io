@@ -217,7 +217,7 @@ export function softwareAppJsonLd(plans: { key: string; name: string; month: num
     url: SITE_URL,
     applicationCategory: 'BusinessApplication',
     operatingSystem: 'Web browser',
-    description: 'A shared world map where people, businesses and brands claim land and publish a page on it. The first land is free.',
+    description: 'A shared world map where people, businesses and brands claim land and publish a page on it. Your first square is free; after that, land is $1 a square.',
     publisher: { '@id': ORG_ID },
     ...(plans.length
       ? { offers: plans.map((p) => ({ '@type': 'Offer', name: p.name, price: (p.month / 100).toFixed(2), priceCurrency: 'USD', url: `${SITE_URL}/pricing#${p.key}`, ...(p.month > 0 ? { priceSpecification: { '@type': 'UnitPriceSpecification', price: (p.month / 100).toFixed(2), priceCurrency: 'USD', unitCode: 'MON' } } : {}) })) }

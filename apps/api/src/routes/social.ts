@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNotNull } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { z } from 'zod';
 import type { App } from '../app.js';
 import { db, schema } from '../db/client.js';
@@ -8,6 +8,7 @@ import { ACHIEVEMENTS } from '../game/achievements.js';
 import { notify } from '../game/activity.js';
 import { recordAction } from '../game/engine.js';
 import { BOARDS, top } from '../game/leaderboards.js';
+import { lastWeek, plotOfTheDay, weeklyTop } from '../game/picks.js';
 import { QUESTS } from '../game/quests.js';
 import { ownersFor, plotView, publicOrg, publicUser } from './views.js';
 
@@ -76,6 +77,20 @@ export default async function socialRoutes(app: App) {
       return top(board, { country: req.query.country?.toUpperCase(), limit: req.query.limit, me: req.user?.id ?? null });
     },
   );
+
+  // Y3.0: the daily and weekly loops.
+  app.get('/v1/game/plot-of-the-day', { schema: { tags: ['social'], summary: 'Today\'s Plot of the Day (the plot people loved most in the last 24 hours), or null' } }, async (_req, reply) => {
+    reply.header('cache-control', 'public, max-age=300');
+    return { pick: await plotOfTheDay() };
+  });
+  app.get('/v1/game/weekly-top', { schema: { tags: ['social'], summary: 'Last week\'s top 10 explorers by XP (they get the Top 10 badge)' } }, async (_req, reply) => {
+    reply.header('cache-control', 'public, max-age=600');
+    const { week } = lastWeek();
+    const rows = await weeklyTop();
+    const users = rows.length ? await db.select({ id: schema.users.id, username: schema.users.username, displayName: schema.users.displayName, avatarUrl: schema.users.avatarUrl, level: schema.users.level }).from(schema.users).where(inArray(schema.users.id, rows.map((r) => r.userId))) : [];
+    const byId = new Map(users.map((u) => [u.id, u]));
+    return { week, rows: rows.map((r, i) => ({ rank: i + 1, xp: r.xp, user: byId.get(r.userId) ?? null })) };
+  });
 
   app.get('/v1/game/catalogue', { schema: { tags: ['social'], summary: 'All achievements and quests' } }, async () => ({
     achievements: ACHIEVEMENTS.map(({ key, name, description, icon, rarity, xp }) => ({ key, name, description, icon, rarity, xp })),

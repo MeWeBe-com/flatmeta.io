@@ -10,10 +10,10 @@ export function llmsTxt(): string {
   const s = SITE_URL;
   return `# FlatMeta
 
-> FlatMeta is a shared world map where people, businesses and brands own land. Every plot is a rectangle of real-world grid cells with its own mini-page: a cover, a description, links, a gallery, a guestbook and optional custom HTML. Explorers walk the map as avatars, chat with people nearby, visit plots and claim their own. The first land is free.
+> FlatMeta is a shared world map where people, businesses and brands own land. Every plot is a rectangle of real-world grid cells with its own mini-page: a cover, a description, links, a gallery, a guestbook and optional custom HTML. Explorers walk the map as avatars, chat with people nearby, visit plots and claim their own. The first square is free; after that, land is $1 a square.
 
 Key facts:
-- Land: the map is divided into cells of about 120–190 m; plots are rectangles of cells. Prices depend on the area tier (big-city centres cost more). Each person gets free squares to start.
+- Land: the map is divided into cells of about 120–190 m; plots are rectangles of cells. Land is $1 a square everywhere, and each person’s first square is free.
 - Plots have stable public URLs: ${s}/p/<slug>. People have links like ${s}/@<handle>.
 - Companies: land is reserved for many companies next to their public headquarters. Each such plot says "Reserved for <Company>, not affiliated with FlatMeta" until the company claims it (verified by work email or DNS). Company facts come from Wikidata (CC0).
 - Plans: Free; Plus, Business and Brand subscriptions; one-time land, boosts and design packs. Current prices: ${s}/pricing. Verified staff can claim their company's reserved plot; the current claim price is on the pricing page.

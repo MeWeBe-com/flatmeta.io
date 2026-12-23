@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
  * M2: phones (and desktops) must not land on an empty screen.
  * - The server sends a real first screen (headline, numbers, links) before any JavaScript runs.
  * - New visitors start at City zoom where we know roughly where they are, at World zoom where we don't, and never at
- *   Land zoom; with no plots in view, the camera goes to the nearest group of plots.
+ *   Land zoom. Y3.0: where we know their city they stay there; the "Nearest land" chip goes to plots on a tap.
  * - The idle map stops redrawing (the beacon pulse used to redraw it on every frame forever).
  */
 type MapLike = { getZoom(): number; getCenter(): { lat: number; lng: number }; on(e: string, f: () => void): void; loaded(): boolean; isMoving(): boolean };
@@ -40,7 +40,7 @@ test('the home page HTML is a real first screen, readable without JavaScript', a
   expect(html.match(/<h1\b/g)).toHaveLength(1);
 });
 
-test('a new visitor somewhere empty starts at City zoom, then sees the nearest plots', async ({ browser }, info) => {
+test('Y3.0: a new visitor we can place starts exactly where they are, even somewhere empty', async ({ browser }, info) => {
   // Rural Balochistan: an approximate (Cloudflare) location with no plots for hundreds of km.
   const at = { lat: 28.6, lng: 65.3 };
   const ctx = await browser.newContext({ ...info.project.use });
@@ -55,15 +55,19 @@ test('a new visitor somewhere empty starts at City zoom, then sees the nearest p
   expect(nearestCalls.length).toBeLessThanOrEqual(1);
   expect(cam.zoom, 'never Land zoom for a new visitor').toBeLessThan(13.5);
   expect(cam.zoom, 'City zoom, not the whole world').toBeGreaterThanOrEqual(6.5);
+  // The camera stays on the visitor's own location: it does not fly off to the nearest plots.
+  expect(kmBetween(cam, at), 'stays where the visitor is').toBeLessThan(5);
   const { plots } = (await (await ctx.request.get(`/api/v1/plots/nearest?lat=${at.lat}&lng=${at.lng}&limit=6`)).json()) as { plots: { center: { lat: number; lng: number }; distanceKm: number }[] };
   test.skip(!plots.length, 'no plots in this database');
   if (plots[0]!.distanceKm > 60) {
-    // The camera left the empty start for the nearest group of plots, and says where it went.
-    expect(kmBetween(cam, plots[0]!.center)).toBeLessThan(80);
-    // The "Start where you are?" prompt comes first in that spot; once answered, the chip shows.
+    // The chip names the nearest land, and goes there only when asked.
     const ask = page.getByRole('dialog', { name: 'Start where you are?' });
     if (await ask.isVisible().catch(() => false)) await ask.getByRole('button', { name: 'Not now' }).click();
-    await expect(page.getByTestId('nearest-land')).toContainText(/Nearest land: .+, [\d,.]+ km/);
+    const chip = page.getByTestId('nearest-land');
+    await expect(chip).toContainText(/Nearest land: .+, [\d,.]+ km/);
+    await chip.getByRole('button', { name: 'Show me' }).click();
+    const there = await settled(page);
+    expect(kmBetween(there, plots[0]!.center)).toBeLessThan(80);
   }
   await ctx.close();
 });

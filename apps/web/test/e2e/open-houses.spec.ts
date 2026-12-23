@@ -17,7 +17,7 @@ test('open houses: schedule, Notify me, and Happening now on the map', async ({ 
   const owner = await player(browser, 'Olive');
   const gx = 84000 + Math.floor(Math.random() * 8000);
   const gy = 90000 + Math.floor(Math.random() * 8000);
-  const claim = await owner.request.post('/api/v1/plots/claim', { data: { rect: { minGx: gx, minGy: gy, maxGx: gx + 1, maxGy: gy + 1 }, title: 'Open house plot' } });
+  const claim = await owner.request.post('/api/v1/plots/claim', { data: { rect: { minGx: gx, minGy: gy, maxGx: gx, maxGy: gy }, title: 'Open house plot' } });
   expect(claim.ok(), await claim.text()).toBeTruthy();
   const { plot } = (await claim.json()) as { plot: { id: string; slug: string } };
   expect((await owner.request.post(`/api/v1/plots/${plot.id}/publish`)).ok()).toBeTruthy();

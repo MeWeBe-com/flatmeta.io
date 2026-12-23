@@ -44,7 +44,7 @@ export function HowItWorks({ audience }: { audience: 'business' | 'everyone' }) 
           { icon: Sparkles, title: 'Go live', body: 'Your page goes into our sitemaps as schema.org data, is available to AI tools over our MCP server, and glows on the map.' },
         ]
       : [
-          { icon: MapPinned, title: 'Claim land', body: PAID_CHECKOUT ? 'Your first plot is free: up to 2×2 squares outside city centres. Pick a spot on the real-world map.' : `Everyone gets their first ${FREE_LAND_CELLS} squares free. Pick a spot on the real-world map.` },
+          { icon: MapPinned, title: 'Claim land', body: PAID_CHECKOUT ? 'Your first square is free. After that, land is $1 a square. Pick a spot on the real-world map.' : `Everyone gets their first ${FREE_LAND_CELLS} squares free. Pick a spot on the real-world map.` },
           { icon: Sparkles, title: 'Make it yours', body: 'Add a cover, text, links and a gallery, or let the Plot Designer make a first version.' },
           { icon: BadgeCheck, title: 'Share it', body: 'Your plot has its own page and link. Upgrade only if you want more land, reach or business tools.' },
         ];

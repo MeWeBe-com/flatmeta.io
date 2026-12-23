@@ -29,7 +29,7 @@ export function HomeFirstPaint({ stats, behind = false }: { stats: Stats; behind
           <div className="max-w-xl">
             {/* GL8: the page's one <h1> is in app/page.tsx, outside Suspense, so the raw HTML and the hydrated page both have exactly one. */}
             <p className="font-display font-bold text-3xl sm:text-5xl leading-tight" aria-hidden="true">{t('app.tagline')}</p>
-            <p className="muted mt-3 text-base sm:text-lg">Explore glowing plots around the globe, meet people nearby, and claim your own land. Your first plot is free.</p>
+            <p className="muted mt-3 text-base sm:text-lg">Explore glowing plots around the globe, meet people nearby, and claim your own land. Your first square is free.</p>
             {stats && (
               <p className="mt-4 text-sm muted">
                 {n(stats.plots + stats.showcase)} plots on the map · {stats.countries} countries with land

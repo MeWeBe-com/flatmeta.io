@@ -16,7 +16,7 @@ export default function MyPlotsPage() {
     <div className="space-y-6">
       <SectionTitle action={<Link href="/?claim" className="btn-primary"><Compass size={16} /> Claim more land</Link>}>My plots</SectionTitle>
       {plots === null ? <div className="skeleton h-60" /> : plots.length === 0 ? (
-        <EmptyState icon="flag" title="No plots yet" body="Your first plot is free." action={<Link href="/?claim" className="btn-gold">Claim your Homestead</Link>} />
+        <EmptyState icon="flag" title="No plots yet" body="Your first square is free." action={<Link href="/?claim" className="btn-gold">Claim your free square</Link>} />
       ) : (
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {plots.map((p) => (

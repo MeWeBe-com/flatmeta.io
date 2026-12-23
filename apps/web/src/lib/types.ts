@@ -53,7 +53,7 @@ export interface Plot {
   theme: { primary: string; accent: string } | null;
   frame: string;
   business: BusinessInfo | null;
-  showcase: { brand: string; website: string; sector: string; kind: string; city: string; useCase: string; highlights: string[]; approved: boolean; source?: string | null; sourceUrl?: string | null; license?: string | null; logo?: { url: string; source: string; sourceUrl: string; license: string | null; author: string | null } | null } | null;
+  showcase: { brand: string; website: string; sector: string; kind: string; city: string; useCase: string; highlights: string[]; approved: boolean; source?: string | null; sourceUrl?: string | null; license?: string | null; logo?: { url: string; source: string; sourceUrl: string; license: string | null; author: string | null } | null; photo?: { sourceUrl: string; license: string; author: string | null } | null } | null;
   moderationStatus: string;
   /** S2: may search engines index this page; when its content last changed. */
   indexable?: boolean;
@@ -198,6 +198,8 @@ export interface Quote {
   discountCents: number;
   totalCents: number;
   homesteadEligible: boolean;
+  /** Squares of this plot that are free: 1 when it is the person's first claim (Y3.0), else 0. */
+  freeCells?: number;
   free: boolean;
   tooLarge: boolean;
   maxSide: number;
@@ -222,7 +224,7 @@ export interface Activity {
   countryCode: string | null;
   lat: number | null;
   lng: number | null;
-  payload: { title?: string; slug?: string; cells?: number; name?: string; rarity?: string; kind?: string };
+  payload: { title?: string; slug?: string; cells?: number; name?: string; rarity?: string; kind?: string; winners?: string[] };
   createdAt: string;
   actor: { id: string; username: string; displayName: string; avatarUrl: string | null; level: number } | null;
   flag: string | null;

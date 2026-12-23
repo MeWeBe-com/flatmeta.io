@@ -44,6 +44,8 @@ export const XP_TABLE: Partial<Record<Action, { xp: number; dailyCap?: number }>
   receive_guestbook: { xp: 5, dailyCap: 50 },
   receive_wave: { xp: 1, dailyCap: 50 },
   take_tour: { xp: 20 },
+  // Y3.0: decorating your own land counts: +5 per plot per day, at most 3 a day (no farming by tiny edits).
+  edit_plot: { xp: 5, dailyCap: 3 },
   upgrade: { xp: 25 },
   create_clan: { xp: 50 },
   join_clan: { xp: 25 },

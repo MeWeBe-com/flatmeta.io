@@ -28,6 +28,7 @@ import { AVATAR_MIN_ZOOM, webglAvailable } from '../map/constants';
 import { NoWebglNotice } from '../map/no-webgl';
 import { NearbyCard } from './nearby-card';
 import { HappeningNow } from './happening-now';
+import { PlotOfTheDay } from './plot-of-the-day';
 import { ErrorBoundary } from '../error-boundary';
 import { LEVEL_ZOOM, LevelSwitch, type Level } from './level-switch';
 import { LiveTicker } from './live-ticker';
@@ -59,10 +60,16 @@ function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
  * If no plot is within the first view around `at`, fly to the nearest group of plots (the closest plot and its
  * neighbours within 50 km) at City zoom. Uses the same /plots/nearest data as the "Nearby" card.
  */
+type NearestNote = { place: string; km: number; go: (m: WorldMapHandle) => void; moved: boolean };
+/**
+ * The nearest group of plots when none are in view. `move` (only when we know just the visitor's country): the camera
+ * goes there. Y3.0: a visitor we can place stays where they are; the chip offers the nearest land instead.
+ */
 async function showNearestContent(
   at: { lat: number; lng: number; zoom: number },
   cam: (fn: (m: WorldMapHandle) => void) => void,
-): Promise<{ place: string; km: number } | null> {
+  move: boolean,
+): Promise<NearestNote | null> {
   const plots = await nearestPlots(at.lat, at.lng, 6);
   const first = plots[0];
   if (!first) return null;
@@ -70,12 +77,15 @@ async function showNearestContent(
   const kmPerPx = (156.543 * Math.cos((at.lat * Math.PI) / 180)) / 2 ** at.zoom;
   if (first.distanceKm <= (kmPerPx * Math.min(innerWidth, innerHeight)) / 2) return null;
   const group = plots.filter((p) => km(p.center, first.center) <= 50);
-  if (group.length > 1) {
-    const b = { west: Math.min(...group.map((p) => p.bounds.west)), south: Math.min(...group.map((p) => p.bounds.south)), east: Math.max(...group.map((p) => p.bounds.east)), north: Math.max(...group.map((p) => p.bounds.north)) };
-    cam((m) => m.fitBounds(b, LEVEL_ZOOM.city + 1.5));
-  } else cam((m) => m.flyTo(first.center.lng, first.center.lat, LEVEL_ZOOM.city));
+  const go = (m: WorldMapHandle) => {
+    if (group.length > 1) {
+      const b = { west: Math.min(...group.map((p) => p.bounds.west)), south: Math.min(...group.map((p) => p.bounds.south)), east: Math.max(...group.map((p) => p.bounds.east)), north: Math.max(...group.map((p) => p.bounds.north)) };
+      m.fitBounds(b, LEVEL_ZOOM.city + 1.5);
+    } else m.flyTo(first.center.lng, first.center.lat, LEVEL_ZOOM.city);
+  };
+  if (move) cam(go);
   const place = first.showcase?.city ?? first.countryName ?? first.title;
-  return { place, km: first.distanceKm };
+  return { place, km: first.distanceKm, go, moved: move };
 }
 
 export function WorldExperience({ stats }: { stats: { plots: number; showcase: number; countries: number; explorers: number } | null }) {
@@ -266,7 +276,7 @@ export function WorldExperience({ stats }: { stats: { plots: number; showcase: n
   const spawnStarted = useRef(false);
   const preciseMoved = useRef(false);
   // "Nearest land: <place>, <distance>" after the camera moved from an empty start to the nearest plots (M2).
-  const [nearestNote, setNearestNote] = useState<{ place: string; km: number } | null>(null); // the player's own location took the camera: nothing else moves it
+  const [nearestNote, setNearestNote] = useState<NearestNote | null>(null); // the player's own location took the camera: nothing else moves it
 
   const goPrecise = useCallback(
     async (fromButton: boolean) => {
@@ -341,7 +351,7 @@ export function WorldExperience({ stats }: { stats: { plots: number; showcase: n
       // C2: a bare /?claim link (the "Claim your free plot" buttons on /pricing, /demo, /business, the dashboard)
       // opens the claim panel; start close enough to draw cells when we know roughly where the visitor is.
       const bareClaim = params.has('claim') && !params.get('claim');
-      const near = s.source === 'saved' || s.source === 'device' || s.source === 'ip' || s.source === 'precise';
+      const near = s.source === 'land' || s.source === 'saved' || s.source === 'device' || s.source === 'ip' || s.source === 'precise';
       const startZoom = bareClaim && near ? Math.max(s.zoom, 15) : s.zoom;
       // The first view is placed at once: a flight from the globe would draw hundreds of frames while the page loads.
       if (free) whenMap((m) => m.jumpTo(s.lng, s.lat, startZoom));
@@ -351,10 +361,11 @@ export function WorldExperience({ stats }: { stats: { plots: number; showcase: n
       const perm = await geoPermission();
       if (cancelled) return;
       const autoPrecise = perm !== 'denied' && (consent === 'granted' || perm === 'granted');
-      // A new visitor somewhere without plots would look at an empty map: show the nearest group of plots (M2),
-      // unless their precise location is about to move the camera (or does so while this runs).
+      // Y3.0: a visitor we can place (their city, from the network) stays exactly there, even if nobody has land
+      // nearby yet: the chip names the nearest land and goes there on a tap. Only when we know just the country do
+      // we move the camera to the nearest group of plots (M2), unless their precise location is about to (or does).
       if (free && !bareClaim && !autoPrecise && (s.source === 'ip' || s.source === 'country')) {
-        void showNearestContent(s, (fn) => !cancelled && !preciseMoved.current && whenMap(fn)).then((n) => !cancelled && n && setNearestNote(n));
+        void showNearestContent(s, (fn) => !cancelled && !preciseMoved.current && whenMap(fn), s.source === 'country').then((n) => !cancelled && n && setNearestNote(n));
       }
       if (perm === 'denied') return;
       if (autoPrecise) void goPrecise(false);
@@ -555,7 +566,7 @@ export function WorldExperience({ stats }: { stats: { plots: number; showcase: n
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <p className="font-display font-bold leading-tight">{t('app.tagline')}</p>
-                  <p className="text-xs muted mt-0.5">Your first plot is free.</p>
+                  <p className="text-xs muted mt-0.5">Your first square is free.</p>
                 </div>
                 <button type="button" className="icon-btn size-9 shrink-0 -mr-1 -mt-1" aria-label="Close the welcome card" onClick={() => setPhoneCardClosed(true)}><X size={14} /></button>
               </div>
@@ -575,6 +586,9 @@ export function WorldExperience({ stats }: { stats: { plots: number; showcase: n
             <p role="status" className="pointer-events-auto glass rounded-full min-h-11 pl-3 pr-1 text-xs inline-flex items-center gap-1.5 max-w-full" data-testid="nearest-land">
               <MapPin size={12} className="shrink-0 text-[var(--color-teal)]" />
               <span className="truncate">Nearest land: {nearestNote.place}, {nearestNote.km < 10 ? nearestNote.km.toFixed(1) : Math.round(nearestNote.km).toLocaleString('en')} km</span>
+              {!nearestNote.moved && (
+                <button type="button" className="btn-ghost btn-sm shrink-0" onClick={() => { whenMap(nearestNote.go); setNearestNote({ ...nearestNote, moved: true }); }}>Show me</button>
+              )}
               <button type="button" className="icon-btn size-9 shrink-0" aria-label="Dismiss" onClick={() => setNearestNote(null)}><X size={14} /></button>
             </p>
           )}
@@ -729,7 +743,7 @@ export function WorldExperience({ stats }: { stats: { plots: number; showcase: n
             <div>
               {/* Not a heading: the page's <h1> already says this (site fixes 9 Dec 2026, fix 2). */}
               <p className="font-display font-bold text-lg leading-tight">{t('app.tagline')}</p>
-              <p className="text-sm muted mt-1">Explore glowing plots around the globe, then claim your own. Your first plot is free.</p>
+              <p className="text-sm muted mt-1">Explore glowing plots around the globe, then claim your own. Your first square is free.</p>
             </div>
           </div>
           <div className="flex gap-2 mt-3">
@@ -738,6 +752,12 @@ export function WorldExperience({ stats }: { stats: { plots: number; showcase: n
           </div>
         </div>
       )}
+          <PlotOfTheDay
+            onOpen={(id, at) => {
+              setOpenPlot(id);
+              map.current?.flyTo(at.lng, at.lat, 17);
+            }}
+          />
           <HappeningNow
             onOpen={(id, at) => {
               setOpenPlot(id);

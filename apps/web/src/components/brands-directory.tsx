@@ -30,7 +30,7 @@ export function BrandsDirectory({ data, country, city, q, page }: { data: Brands
         <p className="text-sm" data-testid="brands-individual-cta">
           {city ? (
             <>
-              Not a company? <Link href="/?claim" className="underline font-semibold">Your first plot is free.</Link>
+              Not a company? <Link href="/?claim" className="underline font-semibold">Your first square is free.</Link>
             </>
           ) : (
             <>

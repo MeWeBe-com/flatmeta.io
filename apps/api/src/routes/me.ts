@@ -199,19 +199,31 @@ export default async function meRoutes(app: App) {
     },
   );
 
-  // Where to start the map: saved spot (signed in), else Cloudflare's approximate location, else the country
-  // centre, else the Home plaza. Nothing is stored and the request isn't logged (no IP, no coordinates in logs).
+  // Where to start the map: the player's own land (signed in, Y3.0), else their saved spot, else Cloudflare's
+  // approximate location, else the country centre, else the Home plaza. Nothing is stored and the request isn't logged
+  // (no IP, no coordinates in logs).
   app.get(
     '/v1/me/approx-location',
     { logLevel: 'warn', schema: { tags: ['me'], summary: 'Start position for the map (saved, approximate from the network, or a safe default)' } },
     async (req, reply) => {
       reply.header('cache-control', 'private, no-store');
       let saved: { lat: number | null; lng: number | null } | null = null;
+      let land: { lat: number; lng: number } | null = null;
       if (req.user) {
         const [u] = await db.select({ lat: schema.users.lastLat, lng: schema.users.lastLng }).from(schema.users).where(eq(schema.users.id, req.user.id));
         saved = u ?? null;
+        // My newest active land: my own plots first, then my organisations' plots.
+        const P = schema.plots;
+        const [mine] = await db
+          .select({ lat: P.centerLat, lng: P.centerLng })
+          .from(P)
+          .where(and(eq(P.status, 'active'), sql`(${P.ownerUserId} = ${req.user.id} or ${P.ownerOrgId} in (select org_id from org_members where user_id = ${req.user.id}))`))
+          .orderBy(sql`(${P.ownerUserId} = ${req.user.id}) desc`, desc(P.createdAt))
+          .limit(1);
+        land = mine ?? null;
       }
       return resolveStart({
+        land,
         saved,
         headers: req.headers,
         countryCentre: async (code) => {

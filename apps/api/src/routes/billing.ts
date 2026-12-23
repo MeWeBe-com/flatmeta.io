@@ -9,10 +9,9 @@ import { db, schema } from '../db/client.js';
 import { requireUser } from '../lib/auth.js';
 import { HttpError, badRequest, forbidden, notFound } from '../lib/errors.js';
 import { aiDesignsForSale } from '../ai/spend.js';
-import { DEFAULT_TIERS, PLANS, SUBSCRIPTION_PRICES, UPGRADES, claimPriceCents } from '../lib/pricing.js';
+import { DEFAULT_TIERS, FREE_FIRST_CELLS, LAND_CELL_PRICE_CENTS, PLANS, SUBSCRIPTION_PRICES, UPGRADES, claimPriceCents } from '../lib/pricing.js';
 import { capturePaypalReturn, createCheckout, createSubscriptionCheckout, fulfilOrder, handleStripeEvent, mockSubscribe, paypalApprovalForOrder, portalUrl, requirePaidCheckout, stripe, stripeSessionForOrder } from '../services/billing.js';
 import { paypalEnabled } from '../services/paypal.js';
-import { getPrices } from '../services/plots.js';
 import { assertCanEditPlot, orgRole } from './views.js';
 import { loadPlot } from './plots.js';
 
@@ -20,7 +19,7 @@ const PLAN_FEATURES = {
   // M11: the plan is called Free and costs $0; its features don't say "Free" a third time.
   // 3 Dec 2026 owner rule: free designs never use the paid AI API, they are designer templates (ai/spend.ts).
   free: ['Your first plot of land', 'Mini-page with links', `${PLANS.free.aiCredits} template designs / month`, 'Quests, badges & leaderboards'],
-  plus: [`${PLANS.plus.aiCredits} AI designs / month`, 'Custom slug & animated frames', 'Visit analytics', `Up to ${PLANS.plus.maxPlots} plots`, '10% off land', 'Plus badge'],
+  plus: [`${PLANS.plus.aiCredits} AI designs / month`, 'Custom slug & animated frames', 'Visit analytics', `Up to ${PLANS.plus.maxPlots} plots`, 'Plus badge'],
   business: ['Hours, offers, contact & booking', '"Open now" marker on the map', '1 Spotlight every month', `${PLANS.business.aiCredits} AI designs / month`, 'Plots up to 20×20, 3 seats', 'LocalBusiness rich results'],
   brand: ['Everything in Business', `Portfolio of up to ${PLANS.brand.maxPlots} plots`, 'Claim your showcase Landmark', 'API & MCP access', '10 seats, priority support'],
 };
@@ -55,7 +54,6 @@ export default async function billingRoutes(app: App) {
   }
 
   app.get('/v1/billing/plans', { schema: { tags: ['billing'], summary: 'Plans, land tiers and upgrade prices' } }, async () => {
-    const prices = await getPrices();
     return {
       currency: config.CURRENCY,
       mock: paymentsMock(),
@@ -65,13 +63,17 @@ export default async function billingRoutes(app: App) {
         { key: 'business', name: 'Business', ...SUBSCRIPTION_PRICES.business, features: aiBullets(PLAN_FEATURES.business), for: 'Local businesses', org: true },
         { key: 'brand', name: 'Brand', ...SUBSCRIPTION_PRICES.brand, features: brandFeatures(), for: 'Brands & organisations', org: true },
       ],
-      tiers: DEFAULT_TIERS.map((t) => ({ ...t, priceCents: prices[t.tier] })),
+      // Zones still exist (labels, the map) but every square costs the same (Y3.0).
+      tiers: DEFAULT_TIERS.map((t) => ({ ...t, priceCents: LAND_CELL_PRICE_CENTS })),
       // The AI Design Pack is only offered while AI designs can be delivered (QA Wave C).
       upgrades: Object.entries(UPGRADES)
         .filter(([key]) => key !== 'credits' || aiDesignsForSale())
         .map(([key, u]) => ({ key, label: u.label, priceCents: u.priceCents })),
       aiDesigns: aiDesignsForSale(),
       landmarkPriceCents: claimPriceCents(),
+      // Y3.0: land is $1 a square everywhere; each person's first square is free.
+      landCellPriceCents: LAND_CELL_PRICE_CENTS,
+      freeFirstCells: FREE_FIRST_CELLS,
       launchOffer: config.LAUNCH_OFFER || null,
       founding: await foundingSeats(),
     };
