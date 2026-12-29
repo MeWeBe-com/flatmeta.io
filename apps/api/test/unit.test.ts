@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cellToLngLat, lngLatToCell, rectAround, rectCells, threeWords } from '../src/lib/grid.js';
-import { homesteadEligible, quote, tierAt } from '../src/lib/pricing.js';
+import { landTotalCents, quote, tierAt } from '../src/lib/pricing.js';
 import { levelForXp, xpForLevel } from '../src/game/levels.js';
 import { currentQuests } from '../src/game/quests.js';
 import { weekKey } from '../src/game/dates.js';
@@ -10,7 +10,6 @@ import { emailMatchesWebsite } from '../src/services/showcase-claim.js';
 import { proceduralSvg } from '../src/ai/image/procedural.js';
 import { citySlug } from '../src/companies/cities.js';
 
-const prices = { S: 2500, A: 900, B: 400, C: 200, O: 100 };
 
 describe('grid', () => {
   it('round-trips a coordinate to its cell', () => {
@@ -39,22 +38,21 @@ describe('pricing', () => {
     expect(tierAt(54.46, -3.09)).toBe('C'); // Lake District
     expect(tierAt(40, -40)).toBe('O'); // Atlantic
   });
-  it('applies Homestead rules', () => {
-    expect(homesteadEligible('S', 1)).toBe(false);
-    expect(homesteadEligible('A', 1)).toBe(true);
-    expect(homesteadEligible('A', 2)).toBe(false);
-    expect(homesteadEligible('C', 4)).toBe(true);
-    expect(homesteadEligible('C', 5)).toBe(false);
-  });
-  it('quotes paid land with Plus discount and minimum charge', () => {
-    const rect = rectAround(-3.09, 54.46, 3, 3); // tier C, 9 cells
-    const free = quote({ rect, prices, plan: 'free', homesteadAvailable: false });
-    expect(free.totalCents).toBe(1800);
-    const plus = quote({ rect, prices, plan: 'plus', homesteadAvailable: false });
-    expect(plus.totalCents).toBe(1620);
-    const small = quote({ rect: rectAround(-40, 40, 1, 1), prices, plan: 'free', homesteadAvailable: false });
-    expect(small.totalCents).toBe(200); // ocean 1 cell = $1 → minimum $2
-    const tooBig = quote({ rect: rectAround(-3, 54, 11, 2), prices, plan: 'free', homesteadAvailable: false });
+  it('prices land at $1 a square everywhere, with the first square free once (Y3.0)', () => {
+    for (const [lng, lat] of [[-0.1278, 51.5074], [-3.09, 54.46], [-40, 40]] as const) {
+      const q = quote({ rect: rectAround(lng, lat, 3, 3), plan: 'free', homesteadAvailable: false });
+      expect([q.unitCents, q.totalCents, q.freeCells, q.free]).toEqual([100, 900, 0, false]); // Icon zone, land or ocean: the same
+    }
+    const first1 = quote({ rect: rectAround(-0.1278, 51.5074, 1, 1), plan: 'free', homesteadAvailable: true });
+    expect([first1.totalCents, first1.freeCells, first1.free, first1.homesteadEligible]).toEqual([0, 1, true, true]); // even in central London
+    const first4 = quote({ rect: rectAround(-3.09, 54.46, 2, 2), plan: 'free', homesteadAvailable: true });
+    expect([first4.totalCents, first4.discountCents, first4.freeCells, first4.free]).toEqual([300, 100, 1, false]); // 2×2 = $3
+    const later1 = quote({ rect: rectAround(-40, 40, 1, 1), plan: 'free', homesteadAvailable: false });
+    expect(later1.totalCents).toBe(100); // no $2 minimum any more
+    const plus = quote({ rect: rectAround(-3.09, 54.46, 3, 3), plan: 'plus', homesteadAvailable: false });
+    expect(plus.totalCents).toBe(900); // $1 a square for everyone
+    expect([landTotalCents(1, true), landTotalCents(9, true), landTotalCents(100, true), landTotalCents(100, false)]).toEqual([0, 800, 9900, 10000]);
+    const tooBig = quote({ rect: rectAround(-3, 54, 11, 2), plan: 'free', homesteadAvailable: false });
     expect(tooBig.tooLarge).toBe(true);
   });
 });

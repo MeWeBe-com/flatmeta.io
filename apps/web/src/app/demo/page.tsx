@@ -34,7 +34,7 @@ export default function DemoPage() {
         <header className="text-center max-w-3xl mx-auto pt-4 space-y-4">
           <span className="chip chip-teal">30-second demo</span>
           <h1 className="text-4xl md:text-5xl font-bold">This is what a business gets on FlatMeta</h1>
-          <p className="muted text-lg">Below is a <strong>sample</strong> page for a made-up café, built with the same parts as every real page. Yours takes a few minutes, and your first land is free.</p>
+          <p className="muted text-lg">Below is a <strong>sample</strong> page for a made-up café, built with the same parts as every real page. Yours takes a few minutes, and your first square is free.</p>
         </header>
 
         <section aria-labelledby="sample-h" className="grid grid-cols-1 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-6 items-start [&>*]:min-w-0" data-testid="demo-sample">
@@ -110,7 +110,7 @@ export default function DemoPage() {
 
         <section className="surface p-6 md:p-8 text-center space-y-4" aria-labelledby="cta-h">
           <h2 id="cta-h" className="text-2xl md:text-3xl font-bold">Make yours now</h2>
-          <p className="muted max-w-xl mx-auto">Pick your spot on the map and publish a page in a few minutes. No card needed for your first land.</p>
+          <p className="muted max-w-xl mx-auto">Pick your spot on the map and publish a page in a few minutes. No card needed for your first square.</p>
           <div className="flex flex-wrap justify-center gap-3">
             <Link href="/?claim" className="btn-primary btn-lg">Claim your free plot</Link>
             <Link href="/brands" className="btn-ghost btn-lg">Is my company already on the map?</Link>

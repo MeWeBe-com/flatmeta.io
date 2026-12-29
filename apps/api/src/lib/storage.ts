@@ -55,7 +55,7 @@ const ALLOWED = new Set(['jpeg', 'png', 'webp', 'gif']);
  */
 export async function storeImage(
   input: Buffer,
-  opts: { ownerUserId?: string | null; source: 'upload' | 'ai' | 'procedural' | 'external'; prompt?: string; folder?: string },
+  opts: { ownerUserId?: string | null; source: 'upload' | 'ai' | 'procedural' | 'external' | 'commons'; prompt?: string; folder?: string },
 ): Promise<StoredImage> {
   let meta: Metadata;
   try {

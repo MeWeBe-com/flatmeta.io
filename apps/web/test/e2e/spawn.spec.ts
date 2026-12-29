@@ -140,6 +140,29 @@ test('signed-in player: starts at their last saved position on any device', asyn
   await second.ctx.close();
 });
 
+test('Y3.0: a signed-in player with land starts on their own land, wherever the network places them', async ({ browser }, info) => {
+  test.setTimeout(120_000);
+  const p = await open(browser, info, { headers: PARIS });
+  const email = `spawn-land-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}@test.dev`;
+  const { devCode } = (await (await p.ctx.request.post('/api/v1/auth/request-code', { data: { email } })).json()) as { devCode?: string };
+  test.skip(!devCode, 'needs on-screen sign-in codes');
+  expect((await p.ctx.request.post('/api/v1/auth/verify-code', { data: { email, code: devCode } })).ok()).toBeTruthy();
+  const gx = 76000 + Math.floor(Math.random() * 8000);
+  const gy = 90000 + Math.floor(Math.random() * 8000);
+  const claim = (await (await p.ctx.request.post('/api/v1/plots/claim', { data: { rect: { minGx: gx, minGy: gy, maxGx: gx, maxGy: gy }, title: 'My spawn plot' } })).json()) as { plot: { id: string } };
+  const { plot } = (await (await p.ctx.request.get(`/api/v1/plots/${claim.plot.id}`)).json()) as { plot: { center: { lat: number; lng: number } } };
+  const start = (await (await p.ctx.request.get('/api/v1/me/approx-location')).json()) as { source: string; lat: number; lng: number };
+  expect(start.source).toBe('land');
+  await p.page.goto('/');
+  await startMap(p.page);
+  await expect.poll(async () => near(await myPos(p.page), plot.center, 0.01), { timeout: 20_000 }).toBe(true);
+  // My own land is a known place: no "approximate location" note and no "Start where you are?" prompt.
+  await expect(p.page.getByRole('button', { name: /Approximate location/ })).toHaveCount(0);
+  await expect(p.page.getByRole('dialog', { name: 'Start where you are?' })).toHaveCount(0);
+  expect(p.errors).toEqual([]);
+  await p.ctx.close();
+});
+
 test('Locate me: precise when allowed, a friendly message when not', async ({ browser }, info) => {
   const allowed = await open(browser, info, { headers: PARIS, geo: true });
   await allowed.page.goto('/');

@@ -5,14 +5,18 @@ import { db, pool, schema } from '../src/db/client.js';
 import { closeRedis } from '../src/lib/redis.js';
 import { HOME_PLAZA, resolveStart } from '../src/lib/start-location.js';
 import type { App } from '../src/app.js';
-import { getApp, login } from './helpers.js';
+import { freeRect, getApp, login } from './helpers.js';
 
 const centres: Record<string, { lat: number; lng: number }> = { FR: { lat: 46, lng: 2 } };
 const countryCentre = (c: string) => centres[c] ?? null;
 const CF = { 'cf-iplatitude': '48.8566', 'cf-iplongitude': '2.3522', 'cf-ipcity': 'Paris', 'cf-ipcountry': 'FR' };
 
 describe('start location fallback order (unit)', () => {
-  it('1. a saved position wins over everything', async () => {
+  it('0. Y3.0: a signed-in player\'s own land wins over everything', async () => {
+    const r = await resolveStart({ land: { lat: 51.5, lng: -0.12 }, saved: { lat: 40.4, lng: -3.7 }, headers: CF, countryCentre });
+    expect(r).toMatchObject({ source: 'land', lat: 51.5, lng: -0.12, approximate: false, zoom: 16.5 });
+  });
+  it('1. a saved position wins over everything else', async () => {
     const r = await resolveStart({ saved: { lat: 40.4, lng: -3.7 }, headers: CF, countryCentre });
     expect(r).toMatchObject({ source: 'saved', lat: 40.4, lng: -3.7, approximate: false, zoom: 16 });
   });
@@ -71,6 +75,14 @@ describe('GET /v1/me/approx-location', () => {
     }
     const r = json(await app.inject({ url: '/v1/me/approx-location', headers: { ...u.headers, ...CF } }));
     expect(r).toMatchObject({ source: 'saved', lat: 41.3874, lng: 2.1686, approximate: false });
+
+    // Y3.0: once the player owns land, they start on it (its centre), not where they last walked.
+    const plot = json(await app.inject({ method: 'POST', url: '/v1/plots/claim', headers: u.headers, payload: { rect: freeRect() } })).plot as { id: string };
+    const [c] = await db.select({ lat: schema.plots.centerLat, lng: schema.plots.centerLng }).from(schema.plots).where(eq(schema.plots.id, plot.id));
+    const onLand = json(await app.inject({ url: '/v1/me/approx-location', headers: { ...u.headers, ...CF } }));
+    expect(onLand).toMatchObject({ source: 'land', lat: c!.lat, lng: c!.lng, approximate: false });
+    // A guest from the same network still starts at their own city.
+    expect(json(await app.inject({ url: '/v1/me/approx-location', headers: CF })).source).toBe('ip');
   });
 
   it('never saves a guest position', async () => {

@@ -9,7 +9,7 @@
  *   5. home     – the FlatMeta Home plaza. Never a random point.
  * Precise browser geolocation, after the visitor agrees, then glides the avatar to the exact spot.
  */
-export type SpawnSource = 'link' | 'saved' | 'device' | 'ip' | 'country' | 'home' | 'precise';
+export type SpawnSource = 'link' | 'land' | 'saved' | 'device' | 'ip' | 'country' | 'home' | 'precise';
 
 export interface Spawn {
   source: SpawnSource;
@@ -22,7 +22,7 @@ export interface Spawn {
 }
 
 export interface ServerStart {
-  source: 'saved' | 'ip' | 'country' | 'home';
+  source: 'land' | 'saved' | 'ip' | 'country' | 'home';
   lat: number;
   lng: number;
   zoom: number;
@@ -38,15 +38,17 @@ export const HOME_PLAZA = { lat: 51.5029, lng: -0.1206 } as const;
  * which is an empty navy square in most places: City zoom when we know roughly where they are (streets and labels),
  * the whole World when we don't. world-experience.tsx then flies to the nearest plots if none are in view.
  */
-export const SPAWN_ZOOM = { saved: 16, device: 16, ip: 10.5, country: 6.5, home: 2.2, precise: 13 } as const;
+export const SPAWN_ZOOM = { land: 16.5, saved: 16, device: 16, ip: 10.5, country: 6.5, home: 2.2, precise: 13 } as const;
 
 const valid = (p: { lat: number; lng: number } | null | undefined): p is { lat: number; lng: number } =>
   !!p && Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat) <= 85 && Math.abs(p.lng) <= 180 && !(p.lat === 0 && p.lng === 0);
 
 export function pickSpawn({ server, device }: { server: ServerStart | null; device: { lat: number; lng: number } | null }): Spawn {
+  // Y3.0: a signed-in player with land starts on it.
+  if (server?.source === 'land' && valid(server)) return { source: 'land', lat: server.lat, lng: server.lng, zoom: SPAWN_ZOOM.land, approximate: false };
   if (server?.source === 'saved' && valid(server)) return { source: 'saved', lat: server.lat, lng: server.lng, zoom: SPAWN_ZOOM.saved, approximate: false };
   if (valid(device)) return { source: 'device', lat: device.lat, lng: device.lng, zoom: SPAWN_ZOOM.device, approximate: false };
-  if (server && server.source !== 'saved' && valid(server)) {
+  if (server && server.source !== 'saved' && server.source !== 'land' && valid(server)) {
     return { source: server.source, lat: server.lat, lng: server.lng, zoom: SPAWN_ZOOM[server.source], approximate: true, city: server.city };
   }
   return { source: 'home', lat: HOME_PLAZA.lat, lng: HOME_PLAZA.lng, zoom: SPAWN_ZOOM.home, approximate: true };

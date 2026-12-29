@@ -49,6 +49,8 @@ export function describeNotification(n: Pick<AppNotification, 'kind' | 'payload'
     case 'payment_failed': return `Payment failed for your ${s(p.plan)} plan. Update your card in Billing.`;
     case 'referral_bonus': return p.role === 'referrer' ? `Your friend claimed land: you both got ${s(p.cells)} free squares` : `Welcome gift: ${s(p.cells)} bonus squares for joining with an invite`;
     case 'open_house': return `Open house starting: ${s(p.title)} at ${s(p.plotTitle)}`;
+    case 'plot_of_the_day': return `${s(p.title)} is today’s Plot of the Day! +${s(p.xp)} XP`;
+    case 'weekly_top10': return `You finished last week at #${s(p.rank)} in the Top 10! +${s(p.xp)} XP`;
     default: return n.kind.replace(/_/g, ' ');
   }
 }
@@ -76,7 +78,10 @@ export function notificationHref(n: Pick<AppNotification, 'kind' | 'payload'>): 
       return s(p.plotSlug) ? `/?visit=${encodeURIComponent(s(p.plotSlug))}` : null;
     case 'purchased':
     case 'landmark':
+    case 'plot_of_the_day':
       return s(p.slug) ? `/p/${s(p.slug)}` : '/dashboard/plots';
+    case 'weekly_top10':
+      return '/leaderboards';
     case 'level_up':
     case 'achievement':
     case 'quest_completed':

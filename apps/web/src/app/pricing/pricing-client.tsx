@@ -7,7 +7,8 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check } from 'lucide-react';
 import { ApiError, post } from '@/lib/api';
-import { usd, TIER_COLOR } from '@/lib/format';
+import { usd } from '@/lib/format';
+import { LAND_EXAMPLES, LAND_PRICE_LINE, landTotalCents } from '@/lib/land-price';
 import { useAfterSignIn, useGame, useSession } from '@/components/providers';
 import { Spinner, clsx } from '@/components/ui';
 
@@ -134,19 +135,25 @@ export function PricingClient({ data }: { data: Plans }) {
 
       <section className="grid lg:grid-cols-2 gap-8 items-start">
         <div>
-          <h2 className="text-3xl font-bold">Land, by the cell</h2>
-          <p className="muted mt-2">{PAID_CHECKOUT ? 'Buy once, keep it as long as FlatMeta runs. No rent. Prices depend on where on the map you build. Your first plot (up to 2×2 outside city centres) is free.' : `Planned prices once payments open. For now your first ${FREE_LAND_CELLS} squares are free, anywhere on the map.`}</p>
-          <div className="mt-6 space-y-2">
-            {data.tiers.map((t) => (
-              <div key={t.tier} className="surface p-4 flex items-center gap-4">
-                <span className="size-10 rounded-xl grid place-items-center font-display font-bold" style={{ background: `${TIER_COLOR[t.tier]}22`, color: TIER_COLOR[t.tier] }}>{t.tier}</span>
-                <div className="flex-1">
-                  <div className="font-semibold">{t.label}</div>
-                  <div className="text-xs muted">{t.description}</div>
+          <h2 className="text-3xl font-bold">Land: $1 a square</h2>
+          <p className="muted mt-2" data-testid="land-price-line">
+            {PAID_CHECKOUT ? `${LAND_PRICE_LINE} The same price everywhere on the map, from a city centre to the open ocean. Buy once and keep it: no rent.` : `Planned price once payments open: $1 a square. For now your first ${FREE_LAND_CELLS} squares are free, anywhere on the map.`}
+          </p>
+          <div className="mt-6 space-y-2" aria-label="What a first plot costs">
+            {LAND_EXAMPLES.map((ex) => {
+              const cents = landTotalCents(ex.cells, true);
+              return (
+                <div key={ex.cells} className="surface p-4 flex items-center gap-4">
+                  <span className="size-10 rounded-xl grid place-items-center font-display font-bold bg-[rgb(45_226_196/.13)] text-[var(--color-teal)]">{ex.cells}</span>
+                  <div className="flex-1">
+                    <div className="font-semibold">{ex.label}</div>
+                    <div className="text-xs muted">{ex.cells === 1 ? 'Your first square: free' : `${ex.cells} × $1, first square free`}</div>
+                  </div>
+                  <div className="font-display font-bold">{cents === 0 ? 'Free' : usd(cents)}</div>
                 </div>
-                <div className="font-display font-bold">{usd(t.priceCents)}<span className="text-xs muted font-sans">/cell</span></div>
-              </div>
-            ))}
+              );
+            })}
+            <p className="text-xs muted pt-1">After your first plot, every square is $1. Organisations pay $1 for every square.</p>
           </div>
         </div>
         <div>

@@ -33,7 +33,8 @@ const queue = new Queue('maintenance', { connection: bullConnection(), prefix })
 queue.on('error', logError('maintenance queue'));
 
 for (const [name, job] of Object.entries(JOBS)) {
-  await queue.upsertJobScheduler(name, job.every ? { every: job.every } : { pattern: job.pattern! }, {
+  // Cron patterns run in UTC whatever the server's timezone (Plot of the Day and the Weekly Top 10 count UTC days).
+  await queue.upsertJobScheduler(name, job.every ? { every: job.every } : { pattern: job.pattern!, tz: 'UTC' }, {
     name,
     opts: { removeOnComplete: 50, removeOnFail: 100 },
   });

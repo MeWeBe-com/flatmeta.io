@@ -150,7 +150,7 @@ export function createMcpServer(getUser: () => User | null): McpServer {
     'check_availability',
     {
       title: 'Check availability and price',
-      description: 'Quote for a width×height plot centred on a coordinate: tier, price, whether it is free (Homestead) and whether any cell is taken.',
+      description: 'Quote for a width×height plot centred on a coordinate: price ($1 a square; each person\'s first square is free), whether it is free and whether any cell is taken.',
       inputSchema: { lat: z.number().min(-85).max(85), lng: z.number().min(-180).max(180), width: z.number().int().min(1).max(20), height: z.number().int().min(1).max(20) },
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
@@ -221,7 +221,7 @@ export function createMcpServer(getUser: () => User | null): McpServer {
     'claim_plot',
     {
       title: 'Claim a plot',
-      description: 'Claims a width×height plot centred on a coordinate. Free when it fits the user’s free allowance, bonus squares or Homestead; otherwise returns a checkout link the human must open to pay.',
+      description: 'Claims a width×height plot centred on a coordinate. Free when it is the user’s free first square, or fits their bonus squares or free allowance; otherwise returns a checkout link the human must open to pay.',
       inputSchema: { lat: z.number().min(-85).max(85), lng: z.number().min(-180).max(180), width: z.number().int().min(1).max(20), height: z.number().int().min(1).max(20), title: z.string().min(2).max(80) },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },

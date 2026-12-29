@@ -46,7 +46,7 @@ export const FOR_PAGES: Landing[] = [
     cta: { label: 'Claim your spot free', href: '/?claim' },
     faq: [
       { q: 'Does this replace my Google Business Profile?', a: 'No. Keep it. FlatMeta is an extra place to be found, with structured data that AI assistants read and a map that people browse for fun.' },
-      { q: 'What does it cost?', a: 'Your first land and the verified badge are free (you verify with an email at your domain or a DNS record). The Business plan adds offers, hours, team seats and analytics; prices are on the pricing page.' },
+      { q: 'What does it cost?', a: 'Your first square and the verified badge are free (you verify with an email at your domain or a DNS record). The Business plan adds offers, hours, team seats and analytics; prices are on the pricing page.' },
       // Site fixes 9 Dec 2026 (7 Dec fix 3). Source: UK Business Data Survey 2026, sole traders: 76% have a website.
       {
         q: 'Do I need a website?',
@@ -95,7 +95,7 @@ export const FOR_PAGES: Landing[] = [
     ],
     cta: { label: 'Claim free land', href: '/?claim' },
     faq: [
-      { q: 'Is it free?', a: 'Yes, your first land is free forever. Plus adds more land and reach if you want them.' },
+      { q: 'Is it free?', a: 'Your first square is free, and it stays yours. After that, land is $1 a square. Plus adds reach and design tools if you want them.' },
       { q: 'Is it crypto or NFTs?', a: 'No. There are no tokens and no blockchain. A plot is a place to show your content on our map.' },
     ],
   },
@@ -106,16 +106,16 @@ export const FOR_PAGES: Landing[] = [
     description: 'Claim a small plot at a place that matters to someone, write them a message and send the link. Free, made on your phone, with nothing to post.',
     chip: 'For gifts',
     h1: 'Give someone a place on the map this Christmas',
-    intro: 'Where you first met, the street they grew up on, the café you always go back to: claim a small plot there on a map of the real world, add a message and links, and send them the page. Your first plot is free and needs no card.',
+    intro: 'Where you first met, the street they grew up on, the café you always go back to: claim a small plot there on a map of the real world, add a message and links, and send them the page. Your first square is free and needs no card.',
     points: [
-      { title: 'Pick the place', body: 'Zoom from the globe down to the street. Each account has one free plot: up to 4 squares outside city centres, or 1 square in a prime area.' },
+      { title: 'Pick the place', body: 'Zoom from the globe down to the street. Each account’s first square is free, anywhere on the map. A bigger plot is $1 for each extra square.' },
       { title: 'Write your message', body: 'Your plot has its own mini-page for your words and links, such as a playlist, a photo album or a video.' },
       { title: 'Send one link', body: 'Text it, email it or write it inside a card. They can open it without an account.' },
       { title: 'It is a public page', body: 'Anyone on the map can read it, so leave out surnames, home addresses and anything private.' },
     ],
     cta: { label: 'Claim a free plot', href: '/?claim' },
     faq: [
-      { q: 'Is it really free?', a: 'Yes, for your one free plot. You sign in by email or Google and you must be at least 16. Other land is paid, and the price is shown before you pay.' },
+      { q: 'Is it really free?', a: 'Yes, for your first square. You sign in by email or Google and you must be at least 16. After that, land is $1 a square, shown before you pay.' },
       { q: 'Will the plot belong to them?', a: 'No. It stays on your account: the gift is the page and your message. If they would like a plot of their own, their first one is free too.' },
       { q: 'Is this real land?', a: 'No. It is a place on FlatMeta’s map, with no property rights, tokens or blockchain.' },
     ],
@@ -124,13 +124,13 @@ export const FOR_PAGES: Landing[] = [
   {
     slug: 'wedding-venues',
     title: 'Wedding venue page on the map',
-    description: 'Give your wedding venue a verified page at its real address on a world map people explore. Your first plot is free; see pricing for Business features.',
+    description: 'Give your wedding venue a verified page at its real address on a world map people explore. Your first square is free; see pricing for Business features.',
     chip: 'For wedding venues',
     h1: 'A page for your wedding venue, at its real address',
     intro: 'Newly engaged couples look for venues by style, place, guest numbers and budget: on Google, in wedding directories and, more and more, by asking AI assistants. FlatMeta gives your venue a verified page on a world map people explore, at your real address, with its own shareable link.',
     pointsHeading: 'What you get',
     points: [
-      { title: 'Free first plot', body: 'Your first plot is free and gives you a page with your links.' },
+      { title: 'Free first square', body: 'Your first square is free and gives you a page with your links.' },
       { title: 'Business plan', body: 'The Business plan adds your opening hours, offers, a booking link and an "Open now" marker.' },
       { title: 'Verified badge', body: 'A verified badge, free on every plan: verify with an email at your venue’s domain or one DNS record.' },
       { title: 'Structured data', body: 'Your page is published as schema.org data in our sitemaps and is available to AI tools through our API and MCP server.' },
@@ -142,7 +142,7 @@ export const FOR_PAGES: Landing[] = [
     cta: { label: 'Claim your free plot', href: '/?claim' },
     faq: [
       { q: 'Does FlatMeta replace my Google Business Profile or wedding directory listings?', a: 'No. It works alongside them. Keep the details the same everywhere.' },
-      { q: 'What does it cost?', a: 'Your first plot is free. The pricing page shows what the Business plan adds.' },
+      { q: 'What does it cost?', a: 'Your first square is free. The pricing page shows what the Business plan adds.' },
       { q: 'Can a photographer, florist or other mobile supplier use FlatMeta?', a: 'Yes. Claim the cells where your customers are and link your website.' },
     ],
   },
@@ -192,7 +192,7 @@ export const COMPARE_PAGES: Compare[] = [
       { label: 'Location', flatmeta: 'A real place on the map: where you live, work or create', other: 'None' },
       { label: 'Short link', flatmeta: `${SITE_HOST}/@you`, other: 'linktr.ee/you' },
     ],
-    verdict: 'If you only need a list of links, Linktree does that well. If you want a page that people can also discover on a map, FlatMeta adds that, and the first land is free.',
+    verdict: 'If you only need a list of links, Linktree does that well. If you want a page that people can also discover on a map, FlatMeta adds that, and your first square is free.',
     faq: [{ q: 'Can I use both?', a: 'Yes. You can put your FlatMeta link in your Linktree, or your Linktree link on your FlatMeta page.' }],
   },
   {

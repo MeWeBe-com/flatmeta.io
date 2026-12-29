@@ -15,7 +15,7 @@ export function RegionHero({ flag, kicker, title, intro, stats, mapHref, bg }: {
             out and replaced by the offer. Numbers are never rounded up or invented. */}
         {stats.find((s) => s.label === 'plots')?.value === 0 && (
           <p className="mt-4 inline-flex rounded-full px-3 py-1 text-sm font-semibold bg-[rgb(45_226_196/.15)] text-[var(--color-teal)]" data-testid="region-first-claim">
-            Nobody has claimed land in {title} yet. Your first plot is free.
+            Nobody has claimed land in {title} yet. Your first square is free.
           </p>
         )}
         <div className="flex flex-wrap gap-6 mt-6">

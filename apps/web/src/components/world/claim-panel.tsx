@@ -206,7 +206,7 @@ export function ClaimPanel({
               </div>
               {quote && (
                 <div className="text-xs mt-0.5" style={{ color: TIER_COLOR[quote.tier] }}>
-                  {t('claim.tier', { label: TIER_LABEL[quote.tier] ?? quote.tier })}{PAID_CHECKOUT ? ` · ${usd(quote.unitCents)}/cell` : ''}{quote.regionSlug ? ` · near ${quote.regionSlug.replace(/-/g, ' ')}` : ''}
+                  {t('claim.tier', { label: TIER_LABEL[quote.tier] ?? quote.tier })}{PAID_CHECKOUT ? ` · ${usd(quote.unitCents)} a square` : ''}{quote.regionSlug ? ` · near ${quote.regionSlug.replace(/-/g, ' ')}` : ''}
                 </div>
               )}
             </div>
@@ -220,6 +220,12 @@ export function ClaimPanel({
               )}
             </div>
           </div>
+          {/* Y3.0: how the price adds up, in the same words as /pricing and the Stripe line. */}
+          {quote && PAID_CHECKOUT && !quote.free && !quote.comingSoon && (
+            <p className="text-xs muted" data-testid="claim-price-sum">
+              {quote.cells} × {usd(quote.unitCents)}{(quote.freeCells ?? 0) > 0 ? `, first square free = ${usd(quote.totalCents)}` : ` = ${usd(quote.totalCents)}`}
+            </p>
+          )}
           {quote?.free && (
             <p className="text-xs rounded-xl px-3 py-2 bg-[rgb(255_201_77/.1)] text-[var(--color-gold)]">
               {quote.freeAllowance && !quote.homesteadEligible

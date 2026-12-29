@@ -24,7 +24,7 @@ export async function login(email = `u-${randomUUID().slice(0, 8)}@test.dev`, ro
 }
 
 /** A random free rectangle in the mid-Atlantic (tier O), unique across test files. */
-export function freeRect(w = 2, h = 2) {
+export function freeRect(w = 1, h = 1) { // 1×1: a first claim is free (first square free, Y3.0)
   const minGx = 76000 + Math.floor(Math.random() * 800) * 10; // ≈ 49°W–36°W
   const minGy = 90000 + Math.floor(Math.random() * 800) * 10;
   return { minGx, minGy, maxGx: minGx + w - 1, maxGy: minGy + h - 1 };

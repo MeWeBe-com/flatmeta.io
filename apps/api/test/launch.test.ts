@@ -53,11 +53,11 @@ describe('launch without payments', () => {
     expect(listing.statusCode).toBe(403);
   });
 
-  it('keeps the small free Homestead working', async () => {
+  it('keeps a small free claim working (the launch allowance decides, not the first-square rule)', async () => {
     const u = await login();
     const res = await app.inject({ method: 'POST', url: '/v1/plots/claim', headers: u.headers, payload: { rect: freeRect() } });
     expect(res.statusCode, res.body).toBe(200);
-    expect(json(res).plot.kind).toBe('homestead');
+    expect(json(res).plot.kind).toBe('standard');
   });
 
   it('refuses plans and AI packs with a friendly message', async () => {

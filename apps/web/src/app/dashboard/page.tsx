@@ -61,7 +61,7 @@ export default function DashboardHome() {
         {plots === null ? (
           <div className="skeleton h-40" />
         ) : plots.length === 0 ? (
-          <EmptyState icon="flag" title="You don’t own any land yet" body="Your first plot is free. Pick a spot you love: your street, your café, your favourite beach." action={<Link className="btn-gold" href="/?claim">Claim your free Homestead</Link>} />
+          <EmptyState icon="flag" title="You don’t own any land yet" body="Your first square is free. Pick a spot you love: your street, your café, your favourite beach." action={<Link className="btn-gold" href="/?claim">Claim your free square</Link>} />
         ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">{plots.slice(0, 6).map((p) => <PlotCard key={p.id} plot={p} />)}</div>
         )}

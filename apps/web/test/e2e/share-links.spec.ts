@@ -16,7 +16,7 @@ test('@handle links, share panel and Visit', async ({ browser }) => {
   expect((await req.patch('/api/v1/me', { data: { username: handle } })).ok()).toBeTruthy();
   const gx = 76000 + Math.floor(Math.random() * 8000);
   const gy = 90000 + Math.floor(Math.random() * 8000);
-  const claim = await req.post('/api/v1/plots/claim', { data: { rect: { minGx: gx, minGy: gy, maxGx: gx + 1, maxGy: gy + 1 }, title: 'Share test plot' } });
+  const claim = await req.post('/api/v1/plots/claim', { data: { rect: { minGx: gx, minGy: gy, maxGx: gx, maxGy: gy }, title: 'Share test plot' } });
   expect(claim.ok(), await claim.text()).toBeTruthy();
   const { plot } = (await claim.json()) as { plot: { id: string; slug: string; center: { lat: number; lng: number } } };
 

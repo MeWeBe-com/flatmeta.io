@@ -14,7 +14,7 @@ const SCRIPT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..
 const TOKEN = 'cf_SECRET_token_value_123456';
 let base = '';
 let server: Server;
-const state = { obfuscation: 'on', routing: false, txt: [] as { name: string; content: string }[], writes: [] as string[], auth: new Set<string>() };
+const state = { obfuscation: 'on', routing: false, visitorLocation: false, txt: [] as { name: string; content: string }[], writes: [] as string[], auth: new Set<string>() };
 
 beforeAll(async () => {
   server = createServer((req, res) => {
@@ -31,6 +31,10 @@ beforeAll(async () => {
         return send({ result: { value: state.obfuscation } });
       }
       if (url.pathname === '/zones/z1/email/routing') return send({ result: { enabled: state.routing } });
+      if (url.pathname === '/zones/z1/managed_headers') {
+        if (req.method === 'PATCH') state.visitorLocation = (JSON.parse(body).managed_request_headers as { id: string; enabled: boolean }[]).some((h) => h.id === 'add_visitor_location_headers' && h.enabled);
+        return send({ result: { managed_request_headers: [{ id: 'add_true_client_ip_headers', enabled: false }, { id: 'add_visitor_location_headers', enabled: state.visitorLocation }], managed_response_headers: [] } });
+      }
       if (url.pathname === '/zones/z1/email/routing/enable') {
         state.routing = true;
         state.txt.push({ name: 'flatmeta.io', content: 'v=spf1 include:_spf.mx.cloudflare.net ~all' });
@@ -67,6 +71,7 @@ describe('cloudflare-zone.sh', () => {
     expect(r.code, r.out).toBe(0);
     expect(r.out).toMatch(/would: turn it off/);
     expect(r.out).toMatch(/would: turn Email Routing on/);
+    expect(r.out).toMatch(/would: turn on the Managed Transform 'Add visitor location headers'/);
     expect(r.out).toMatch(/would: add TXT _dmarc\.flatmeta\.io "v=DMARC1; p=none; rua=mailto:dmarc@flatmeta\.io; fo=1"/);
     expect(state.writes).toEqual([]);
     expect(r.out).not.toContain(TOKEN);
@@ -79,6 +84,7 @@ describe('cloudflare-zone.sh', () => {
     expect(r.out).toContain('ALL OK');
     expect(state.obfuscation).toBe('off');
     expect(state.routing).toBe(true);
+    expect(state.visitorLocation).toBe(true); // Y3.0: the map opens on the visitor's city
     expect(state.txt.map((t) => t.name).sort()).toEqual(['_dmarc.flatmeta.io', 'flatmeta.io']);
     // SPF came with Email Routing, so the script did not add a second one.
     expect(state.txt.filter((t) => t.name === 'flatmeta.io')).toHaveLength(1);

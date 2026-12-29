@@ -18,7 +18,7 @@ export const QUESTS: QuestDef[] = [
   // Onboarding chain: "Your first day"
   { key: 'take-tour', period: 'onboarding', order: 1, title: 'Take the tour', description: 'Follow the quick tour of the map.', action: 'take_tour', target: 1, xp: 25, icon: 'compass' },
   { key: 'find-your-city', period: 'onboarding', order: 2, title: 'Find your city', description: 'Open the page of a city you love.', action: 'visit_region', target: 1, xp: 25, icon: 'building' },
-  { key: 'claim-homestead', period: 'onboarding', order: 3, title: 'Plant your flag', description: 'Claim your free Homestead plot.', action: 'claim_plot', target: 1, xp: 100, icon: 'flag' },
+  { key: 'claim-homestead', period: 'onboarding', order: 3, title: 'Plant your flag', description: 'Claim your free first square of land.', action: 'claim_plot', target: 1, xp: 100, icon: 'flag' },
   { key: 'design-with-ai', period: 'onboarding', order: 4, title: 'Design it', description: 'Let the Plot Designer dress up your plot.', action: 'design', target: 1, xp: 50, credits: 2, icon: 'sparkles' },
   { key: 'publish-plot', period: 'onboarding', order: 5, title: 'Go live', description: 'Publish your plot for the world to see.', action: 'publish', target: 1, xp: 50, icon: 'rocket' },
   { key: 'share-plot', period: 'onboarding', order: 6, title: 'Tell a friend', description: 'Share your plot on any app.', action: 'share', target: 1, xp: 50, icon: 'share' },

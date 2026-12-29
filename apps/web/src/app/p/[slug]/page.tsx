@@ -136,9 +136,16 @@ export default async function PlotPage({ params }: Params) {
                 </p>
               )}
               <LogoAdminToggle plotId={p.id} hasLogo={!!p.showcase.logo} />
+              {/* Y3.0: the cover is the company's own free-licence picture: credit as its licence asks. */}
+              {p.showcase.photo && (
+                <p className="text-xs muted mt-1" data-testid="photo-credit">
+                  Cover photo{p.showcase.photo.author ? ` by ${p.showcase.photo.author}` : ''}, {p.showcase.photo.license}, via{' '}
+                  <a className="underline" href={p.showcase.photo.sourceUrl} rel="noopener nofollow" target="_blank">Wikimedia Commons</a>.
+                </p>
+              )}
               {p.showcase.sourceUrl && (
                 <p className="text-xs muted mt-1">
-                  Company facts from <a className="underline" href={p.showcase.sourceUrl} rel="noopener nofollow" target="_blank">Wikidata</a> ({p.showcase.license ?? 'CC0-1.0'}). Artwork is generic, made by FlatMeta.
+                  Company facts from <a className="underline" href={p.showcase.sourceUrl} rel="noopener nofollow" target="_blank">Wikidata</a> ({p.showcase.license ?? 'CC0-1.0'}).{p.showcase.photo ? '' : ' Artwork is generic, made by FlatMeta.'}
                 </p>
               )}
             </div>

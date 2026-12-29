@@ -107,9 +107,34 @@ describe('claiming land', () => {
     expect(active!.status).toBe('active');
     const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, res.orderId));
     expect(order!.status).toBe('paid');
-    expect(order!.amountCents).toBe(9 * 100); // ocean tier
-    // 3 Dec 2026 QA: the Stripe line uses the site's words, not the internal tier code ("O-tier").
-    expect(order!.items[0]!.description).toBe('9 squares of Ocean land · Paid plot');
+    expect(order!.amountCents).toBe(9 * 100); // $1 a square, free square already used
+    // The Stripe line uses the site's words, not an internal tier code.
+    expect(order!.items[0]!.description).toBe('9 squares at $1 · Paid plot');
+  });
+
+  it('Y3.0: a bigger first plot costs $1 a square with the first square free, and uses up the free square once paid', async () => {
+    const { headers, user } = await login();
+    const rect = freeRect(2, 2);
+    const q = json(await app.inject({ method: 'POST', url: '/v1/plots/quote', headers, payload: rect })).quote;
+    expect([q.cells, q.unitCents, q.freeCells, q.totalCents, q.free]).toEqual([4, 100, 1, 300, false]);
+    const res = json(await app.inject({ method: 'POST', url: '/v1/plots/claim', headers, payload: { rect, title: 'First plot' } }));
+    expect(res.checkoutUrl).toContain('/checkout/mock');
+    const [order] = await db.select().from(schema.orders).where(eq(schema.orders.id, res.orderId));
+    expect(order!.amountCents).toBe(300);
+    expect(order!.items[0]!.description).toBe('4 squares at $1 (first square free) · First plot');
+    // Not paid yet: the free square is still there (an abandoned checkout loses nothing).
+    expect(json(await app.inject({ method: 'POST', url: '/v1/plots/quote', headers, payload: freeRect() })).quote.free).toBe(true);
+    const session = new URL(res.checkoutUrl).searchParams.get('session');
+    expect(json(await app.inject({ method: 'POST', url: '/v1/billing/mock/complete', headers, payload: { session } })).status).toBe('paid');
+    const [u] = await db.select({ used: schema.users.homesteadUsed }).from(schema.users).where(eq(schema.users.id, user.id));
+    expect(u!.used).toBe(true);
+    const next = json(await app.inject({ method: 'POST', url: '/v1/plots/quote', headers, payload: freeRect() })).quote;
+    expect([next.free, next.totalCents, next.freeCells]).toEqual([false, 100, 0]); // then $1 a square
+    // Organisations pay for every square, and zones no longer change the price.
+    const plans = json(await app.inject('/v1/billing/plans'));
+    expect([plans.landCellPriceCents, plans.freeFirstCells]).toEqual([100, 1]);
+    expect(new Set(plans.tiers.map((t: { priceCents: number }) => t.priceCents))).toEqual(new Set([100]));
+    expect(JSON.stringify(plans.plans)).not.toContain('off land');
   });
 });
 
@@ -233,8 +258,9 @@ describe('admin', () => {
     expect(stats.plots.active).toBeGreaterThan(0);
     const put = await app.inject({ method: 'PUT', url: '/v1/admin/pricing', headers: admin.headers, payload: { tiers: [{ tier: 'C', priceCents: 250 }] } });
     expect(put.statusCode).toBe(200);
+    // Y3.0: zone prices no longer set the land price: $1 a square everywhere.
     const plans = json(await app.inject('/v1/billing/plans'));
-    expect(plans.tiers.find((t: { tier: string }) => t.tier === 'C').priceCents).toBe(250);
+    expect(plans.tiers.find((t: { tier: string }) => t.tier === 'C').priceCents).toBe(100);
     await app.inject({ method: 'PUT', url: '/v1/admin/pricing', headers: admin.headers, payload: { tiers: [{ tier: 'C', priceCents: 200 }] } });
   });
 });

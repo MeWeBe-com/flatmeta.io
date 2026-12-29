@@ -5,7 +5,7 @@ import { db, pool, schema } from '../src/db/client.js';
 import { closeRedis, redis } from '../src/lib/redis.js';
 import { config } from '../src/config.js';
 import { parseCompanies } from '../src/companies/wikidata.js';
-import { artFor, processCountry, runCompanyLand } from '../src/companies/land.js';
+import { artFor, processCountry, rotation, runCompanyLand } from '../src/companies/land.js';
 import { setTxtResolver } from '../src/services/dns-verify.js';
 import { takedownSla } from '../src/jobs/maintenance.js';
 import { slugify } from '../src/lib/slug.js';
@@ -32,6 +32,22 @@ afterAll(async () => {
   await closeRedis();
 });
 const json = (res: { body: string }) => JSON.parse(res.body);
+
+describe('company land covers the whole world (Y3.0)', () => {
+  it('rotates through every country on the map by default; a list still limits it', async () => {
+    const prev = config.COMPANY_LAND_COUNTRIES;
+    try {
+      expect(prev).toBe('all');
+      const all = await rotation();
+      expect(all.length).toBeGreaterThan(150); // every continent, not 50 hand-picked countries
+      for (const cc of ['PK', 'BD', 'MA', 'GH', 'KZ', 'UA', 'QA', 'VE']) expect(all, cc).toContain(cc);
+      config.COMPANY_LAND_COUNTRIES = 'GB,fr';
+      expect(await rotation()).toEqual(['GB', 'FR']);
+    } finally {
+      config.COMPANY_LAND_COUNTRIES = prev;
+    }
+  });
+});
 
 describe('company land from Wikidata (G12)', () => {
   it('parses one fact per company, preferring address-level headquarters coordinates', () => {

@@ -5,7 +5,7 @@ import { db, schema } from '../db/client.js';
 import type { Listing, Order, Plot, User } from '../db/schema.js';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
-import { PLANS, type PlanKey } from '../lib/pricing.js';
+import { LAND_CELL_PRICE_CENTS, PLANS, type PlanKey } from '../lib/pricing.js';
 import { notify, publishActivity } from '../game/activity.js';
 import { recordAction, unlock } from '../game/engine.js';
 import { effectivePlan } from '../lib/users.js';
@@ -20,9 +20,9 @@ export const feeFor = (priceCents: number) => Math.floor((priceCents * config.MA
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-async function tierPriceCents(tier: string): Promise<number> {
-  const [row] = await db.select({ p: schema.pricingTiers.priceCents }).from(schema.pricingTiers).where(eq(schema.pricingTiers.tier, tier));
-  return row?.p ?? 100;
+/** Land is $1 a square everywhere (Y3.0), so the early-resale cap is based on that, whatever the zone. */
+async function tierPriceCents(_tier: string): Promise<number> {
+  return LAND_CELL_PRICE_CENTS;
 }
 
 /** Why a plot can't be listed right now (null = it can). */

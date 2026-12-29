@@ -14,7 +14,7 @@ export const metadata: Metadata = withSocial({ alternates: { canonical: '/' } })
 
 /** The home page's one readable paragraph for people using screen readers, search engines and AI assistants. */
 const HOME_INTRO =
-  'FlatMeta is a shared world map. Claim a plot at your real address and get a page that people and AI assistants can read, published as schema.org data and listed in our sitemaps and llms.txt. Your first plot is free; see pricing for business features. FlatMeta works alongside your Google Business Profile and social accounts.';
+  'FlatMeta is a shared world map. Claim a plot at your real address and get a page that people and AI assistants can read, published as schema.org data and listed in our sitemaps and llms.txt. Your first square is free; see pricing for business features. FlatMeta works alongside your Google Business Profile and social accounts.';
 
 /** Hidden until focused, then shown top left (the layout's skip-link pattern). */
 const HIDDEN_LINK = 'sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] btn-primary';

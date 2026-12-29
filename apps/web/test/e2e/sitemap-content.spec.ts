@@ -30,7 +30,7 @@ const robotsMeta = (page: Page) => page.evaluate(() => document.querySelector('m
 test('publish, edit, hide and remove a plot: the sitemap and the page follow at once', async ({ page }) => {
   const req = page.request;
   await signIn(req, `e2e-seo-${stamp()}@test.dev`);
-  const claim = await req.post('/api/v1/plots/claim', { data: { rect: spot(2), title: `Seo Lookout ${stamp()}` } });
+  const claim = await req.post('/api/v1/plots/claim', { data: { rect: spot(1), title: `Seo Lookout ${stamp()}` } });
   expect(claim.ok()).toBeTruthy();
   const plot = ((await claim.json()) as { plot: { id: string; slug: string } }).plot;
 
@@ -73,7 +73,7 @@ test('hidden, removed and draft plots never reach the sitemap; removed answers 4
   // Someone publishes a plot (a fresh account: free land), then an admin hides it: it leaves the sitemap at once.
   const owner = await browser.newContext();
   await signIn(owner.request, `e2e-seo-${stamp()}@test.dev`);
-  const plot = ((await (await owner.request.post('/api/v1/plots/claim', { data: { rect: spot(2), title: `Hidden Cove ${stamp()}` } })).json()) as { plot: { id: string; slug: string } }).plot;
+  const plot = ((await (await owner.request.post('/api/v1/plots/claim', { data: { rect: spot(1), title: `Hidden Cove ${stamp()}` } })).json()) as { plot: { id: string; slug: string } }).plot;
   await owner.request.patch(`/api/v1/plots/${plot.id}`, { data: { descriptionMd: 'A quiet cove that will be hidden by an admin.' } });
   await owner.request.post(`/api/v1/plots/${plot.id}/publish`);
   expect(await entry(req, plot.slug)).toBeDefined();

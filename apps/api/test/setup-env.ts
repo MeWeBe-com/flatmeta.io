@@ -10,3 +10,4 @@ process.env.AI_IMAGE_PROVIDER = 'procedural';
 process.env.SESSION_SECRET = 'test-secret';
 process.env.MARKETPLACE_MIN_HOLD_DAYS = '0'; // tests resell immediately
 process.env.MARKETPLACE_PRICE_CAP_DAYS = '30';
+process.env.COMPANY_LAND_PHOTOS = 'false'; // Y3.0: photo tests switch it on with a fake Commons (company-photos.test.ts)

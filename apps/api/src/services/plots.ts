@@ -92,9 +92,9 @@ export async function quoteFor(user: User | null, rectIn: Rect, orgId?: string |
   const rect = validRect(rectIn);
   const plan = user ? await effectivePlan(user, orgId) : 'free';
   const homesteadAvailable = !orgId && (!user || !user.homesteadUsed);
-  const q = quote({ rect, prices: await getPrices(), plan, homesteadAvailable });
-  // Launch without payments: everything within the free allowance is free, anything beyond waits for payments.
+  // Launch without payments: the free allowance decides, not the first-square rule.
   const paid = paidCheckout();
+  const q = quote({ rect, plan, homesteadAvailable: paid && homesteadAvailable });
   let freeAllowance: QuoteResult['freeAllowance'] = null;
   let comingSoon = false;
   let bonus = false;
@@ -110,8 +110,8 @@ export async function quoteFor(user: User | null, rectIn: Rect, orgId?: string |
       q.free = false;
       comingSoon = true;
     }
-  } else if (user && !orgId && !q.free && user.bonusCells - user.bonusCellsUsed >= q.cells) {
-    // Paid land is on: referral bonus squares pay for a claim that fits in them entirely.
+  } else if (user && !orgId && !q.free && user.bonusCells - user.bonusCellsUsed >= q.cells - q.freeCells) {
+    // Paid land is on: referral bonus squares pay for the squares the free first square doesn't cover, if they all fit.
     q.free = true;
     q.discountCents = q.subtotalCents;
     q.totalCents = 0;
@@ -268,7 +268,14 @@ export async function afterClaim(plot: Plot, actorUserId: string | null): Promis
   const results: (GameResult | null)[] = [];
   results.push(await recordAction(actorUserId, 'claim_plot', { ref: plot.id, countryCode: plot.countryCode }));
   await rewardReferral(actorUserId).catch(() => undefined); // G11: first land of an invited friend
+  // Homesteader: your first plot used your free first square (a one-square Homestead, or a bigger first plot whose
+  // first square was free; Y3.0). Fires once: unlock() is idempotent.
   if (plot.kind === 'homestead') results.push(await unlock(actorUserId, 'homesteader'));
+  else if (plot.ownerUserId === actorUserId && !plot.ownerOrgId) {
+    const [me] = await db.select({ used: schema.users.homesteadUsed }).from(schema.users).where(eq(schema.users.id, actorUserId));
+    const [mine] = await db.select({ n: count() }).from(schema.plots).where(and(eq(schema.plots.ownerUserId, actorUserId), eq(schema.plots.status, 'active')));
+    if (me?.used && (mine?.n ?? 0) === 1) results.push(await unlock(actorUserId, 'homesteader'));
+  }
   if (plot.countryCode) {
     const [first] = await db
       .select({ n: count() })
