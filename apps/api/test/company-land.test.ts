@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { and, eq, inArray } from 'drizzle-orm';
 import { db, pool, schema } from '../src/db/client.js';
-import { closeRedis, redis } from '../src/lib/redis.js';
+import { closeRedis, key, redis } from '../src/lib/redis.js';
 import { config } from '../src/config.js';
 import { parseCompanies } from '../src/companies/wikidata.js';
 import { artFor, processCountry, rotation, runCompanyLand } from '../src/companies/land.js';
@@ -149,6 +149,63 @@ describe('company land from Wikidata (G12)', () => {
     await setCity(picked[2]!, 'Elsewhere');
     expect((json(await app.inject({ url: '/v1/brands/cities' })).cities as { slug: string }[]).some((c) => c.slug === slug)).toBe(false);
     expect((await app.inject({ url: `/v1/brands?city=${'x'.repeat(81)}` })).statusCode).toBe(400);
+  });
+
+  it('30 Dec: a second run accounts for every fetched company, and the worldwide rotation runs even though first countries never reach 50', async () => {
+    // Realistic Wikidata rows for a rotation country (Portugal): public companies with HQ coordinates in Lisbon/Porto.
+    const b = (q: string, name: string, site: string, lat: number, lng: number, links: number, industry: string) => ({
+      item: { type: 'uri', value: `http://www.wikidata.org/entity/${q}` },
+      name: { 'xml:lang': 'en', type: 'literal', value: name },
+      website: { type: 'uri', value: site },
+      hqName: { 'xml:lang': 'en', type: 'literal', value: lat > 40 ? 'Porto' : 'Lisbon' },
+      hqCoord: { datatype: 'http://www.opengis.net/ont/geosparql#wktLiteral', type: 'literal', value: `Point(${lng} ${lat})` },
+      industryName: { 'xml:lang': 'en', type: 'literal', value: industry },
+      sitelinks: { datatype: 'http://www.w3.org/2001/XMLSchema#integer', type: 'literal', value: String(links) },
+    });
+    const stamp = Date.now().toString(36);
+    const PT = { results: { bindings: [
+      b(`Q98${stamp.length}001`, `Lusitania Telecom ${stamp}`, `https://lusitania-${stamp}.pt`, 38.7369, -9.1427, 31, 'telecommunications'),
+      b(`Q98${stamp.length}002`, `Tejo Energia ${stamp}`, `https://tejo-${stamp}.pt`, 38.7223, -9.1393, 22, 'electric utility'),
+      b(`Q98${stamp.length}003`, `Douro Banco ${stamp}`, `https://douro-${stamp}.pt`, 41.1579, -8.6291, 14, 'banking'),
+    ] } };
+    const asked: string[] = [];
+    const fetcher = (async (url: string) => {
+      const q = decodeURIComponent(String(url));
+      asked.push(q);
+      const body = q.includes('wdt:P297 "CA"') ? FIXTURE : q.includes('wdt:P297 "PT"') ? PT : { results: { bindings: [] } };
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as unknown as typeof fetch;
+
+    // 1. A country already worked through (the CA fixture ran above): nothing new, but nothing silently dropped either.
+    const again = await processCountry('CA', 50, { fetcher });
+    const accounted = new Set([...again.created, ...again.skipped.map((x) => x.name)]);
+    expect(accounted.size, JSON.stringify(again.skipped.slice(0, 5))).toBeGreaterThanOrEqual(again.fetched);
+    expect(again.skipped.some((x) => /already has land/.test(x.reason))).toBe(true);
+    expect(again.skipped.some((x) => /^headquarters in US/.test(x.reason))).toBe(true); // FedEx waits in the US queue
+    // It looked deeper (5+ and 2+ Wikipedia articles) before giving up on the country.
+    expect(asked.some((q) => q.includes('?sitelinks >= 5'))).toBe(true);
+    expect(asked.some((q) => q.includes('?sitelinks >= 2'))).toBe(true);
+
+    // 2. The daily job with live defaults: CA can't reach 50, which used to block the worldwide rotation for good.
+    const prev = { first: config.COMPANY_LAND_FIRST_COUNTRIES, all: config.COMPANY_LAND_COUNTRIES, perDay: config.COMPANY_LAND_PER_DAY, logos: config.COMPANY_LAND_LOGOS };
+    try {
+      Object.assign(config, { COMPANY_LAND_FIRST_COUNTRIES: 'CA', COMPANY_LAND_COUNTRIES: 'PT', COMPANY_LAND_PER_DAY: 40, COMPANY_LAND_LOGOS: false });
+      await redis.del(key('company-land', 'dry', 'CA'));
+      const day = await runCompanyLand({ force: true, fetcher, maxCountries: 1 });
+      const pt = (day.runs ?? []).find((r) => r.country === 'PT');
+      expect(pt, JSON.stringify(day)).toBeTruthy();
+      expect(pt!.created.sort()).toEqual([`Douro Banco ${stamp}`, `Lusitania Telecom ${stamp}`, `Tejo Energia ${stamp}`].sort());
+      expect(day.created).toBeGreaterThanOrEqual(3);
+      // CA ran dry: it is left alone for a week instead of being asked again every day.
+      expect(await redis.exists(key('company-land', 'dry', 'CA'))).toBe(1);
+      const next = await runCompanyLand({ force: true, fetcher, maxCountries: 1 });
+      expect((next.runs ?? []).some((r) => r.country === 'CA')).toBe(false);
+    } finally {
+      Object.assign(config, { COMPANY_LAND_FIRST_COUNTRIES: prev.first, COMPANY_LAND_COUNTRIES: prev.all, COMPANY_LAND_PER_DAY: prev.perDay, COMPANY_LAND_LOGOS: prev.logos });
+      await redis.del(key('company-land', 'dry', 'CA'));
+      // The e2e stack shares this database: remove the made-up Portuguese companies.
+      await db.delete(schema.plots).where(inArray(schema.plots.slug, [`Lusitania Telecom ${stamp}`, `Tejo Energia ${stamp}`, `Douro Banco ${stamp}`].map((n) => slugify(n))));
+    }
   });
 
   it('the daily job is off in tests unless forced, and the admin trigger is admins-only and dry by default', async () => {

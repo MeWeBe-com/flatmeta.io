@@ -1,6 +1,6 @@
 import { backfillLogos, type LogoRun } from './logos.js';
 import { upgradeCompanyArt } from './photos.js';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { config, companyLandEnabled } from '../config.js';
 import { db, schema } from '../db/client.js';
 import type { Plot } from '../db/schema.js';
@@ -98,6 +98,15 @@ export function entryFor(c: CompanyFact, country: string): ShowcaseEntry {
 }
 
 /** Why a company can't get land right now (null: it can). */
+/** Why a fetched company was not handled in this run (it was dealt with before, or waits). Exported for tests. */
+export function notNowReason(r: { status: string; skipReason: string | null; queriedCountry: string | null }, iso: string): string {
+  if (r.status === 'created') return 'already has land (created on an earlier run)';
+  if (r.status === 'skipped') return `skipped on an earlier run: ${r.skipReason ?? 'no reason recorded'}`;
+  if (r.queriedCountry && r.queriedCountry !== iso) return `headquarters in ${r.queriedCountry} (waiting in that country's queue)`;
+  if (r.status === 'new') return "waiting: today's limit for this country was reached";
+  return r.status;
+}
+
 async function reasonToSkip(c: CompanyFact, country: string): Promise<string | null> {
   if (!c.website || !safeUrl(c.website)) return 'no website';
   if (c.lat === null || c.lng === null) return 'no headquarters coordinates';
@@ -127,14 +136,18 @@ export interface CountryRun {
   logos?: LogoRun;
   /** Y3.0: new plots that got the company's own photo as their cover. */
   photos?: number;
+  /** Companies of this country still waiting to be processed (0 = it has run dry for now). */
+  remaining?: number;
 }
 
 /** Fetches a country's companies (stored with source and licence) and creates up to `take` reserved plots. */
 export async function processCountry(country: string, take: number, opts: { fetcher?: typeof fetch; dryRun?: boolean; skipLogos?: boolean } = {}): Promise<CountryRun> {
   const iso = country.toUpperCase();
-  const facts = await fetchCompanies(iso, 300, opts.fetcher);
-  const run: CountryRun = { country: iso, fetched: facts.length, created: [], skipped: [], verified: 0 };
+  const fetched = new Map<string, CompanyFact>();
+  const run: CountryRun = { country: iso, fetched: 0, created: [], skipped: [], verified: 0 };
+  const store = async (facts: CompanyFact[]) => {
   for (const f of facts) {
+    fetched.set(f.sourceId, f);
     await db
       .insert(schema.companySources)
       .values({
@@ -158,6 +171,23 @@ export async function processCountry(country: string, take: number, opts: { fetc
         set: { popularity: f.popularity, website: f.website, industry: f.industry, fetchedAt: new Date() },
       });
   }
+  };
+  const waiting = async () =>
+    (await db.select({ n: sql<number>`count(*)::int` }).from(schema.companySources).where(and(eq(schema.companySources.queriedCountry, iso), eq(schema.companySources.status, 'new'))))[0]?.n ?? 0;
+  await store(await fetchCompanies(iso, 300, opts.fetcher));
+  // 30 Dec 2026 (cp2: MX fetched 12, created 0): with only the most notable companies (10+ Wikipedia articles) a
+  // country runs dry after its first run. Then look deeper (5+, then 2+ articles) before giving up on it.
+  for (const min of [5, 2]) {
+    if ((await waiting()) >= take) break;
+    try {
+      await store(await fetchCompanies(iso, 300, opts.fetcher, min));
+    } catch (err) {
+      logger.warn({ err: (err as Error).message, country: iso, min }, 'company land: the deeper Wikidata query failed');
+      break;
+    }
+  }
+  run.fetched = fetched.size;
+  const handled = new Set<string>();
   const queue = await db
     .select()
     .from(schema.companySources)
@@ -168,6 +198,7 @@ export async function processCountry(country: string, take: number, opts: { fetc
   const createdIds: string[] = [];
   for (const row of queue) {
     if (run.created.length >= take) break;
+    handled.add(row.sourceId);
     const fact: CompanyFact = { sourceId: row.sourceId, name: row.name, website: row.website, industry: row.industry, hqName: row.hqName, lat: row.lat, lng: row.lng, precision: row.precision as CompanyFact['precision'], popularity: row.popularity };
     const why = await reasonToSkip(fact, iso);
     if (why) {
@@ -208,6 +239,18 @@ export async function processCountry(country: string, take: number, opts: { fetc
     run.created.push(row.name);
     createdIds.push(plot.id);
   }
+  // Every company fetched but not handled above says why, so none disappears without a trace (cp2, 28 Dec: 197
+  // fetched, 0 created, 0 skipped): it has land already, was skipped on an earlier run, belongs to another country's
+  // queue, or waits for another day.
+  const rest = [...fetched.keys()].filter((id) => !handled.has(id));
+  if (rest.length) {
+    const rows = await db
+      .select({ sourceId: schema.companySources.sourceId, name: schema.companySources.name, status: schema.companySources.status, skipReason: schema.companySources.skipReason, queriedCountry: schema.companySources.queriedCountry })
+      .from(schema.companySources)
+      .where(and(eq(schema.companySources.source, 'wikidata'), inArray(schema.companySources.sourceId, rest)));
+    for (const r of rows) run.skipped.push({ name: r.name, reason: notNowReason(r, iso) });
+  }
+  run.remaining = await waiting();
   if (!opts.dryRun && createdIds.length) {
     if (config.COMPANY_LAND_AUTO_VERIFY) run.verified = await verifyCreated(createdIds, iso);
     // H1: small official logos for the new plots (Wikidata/Commons, else the official website).
@@ -257,23 +300,31 @@ export async function runCompanyLand(opts: { fetcher?: typeof fetch; force?: boo
   const errors: string[] = [];
   try {
     const first = list(config.COMPANY_LAND_FIRST_COUNTRIES);
-    let firstPending = false;
+    const dryKey = (c: string) => key('company-land', 'dry', c);
+    let firstCreated = 0;
     for (const c of first) {
       const need = config.COMPANY_LAND_FIRST_PER_COUNTRY - (await createdIn(c));
       if (need <= 0) continue;
-      firstPending = true;
+      // 30 Dec 2026: most first countries can't reach 50 (Wikidata has fewer notable companies there). One that ran
+      // dry is left alone for a week instead of being asked again every day.
+      if (await redis.exists(dryKey(c))) continue;
       try {
-        runs.push(await processCountry(c, need, { fetcher: opts.fetcher }));
+        const r = await processCountry(c, need, { fetcher: opts.fetcher });
+        runs.push(r);
+        firstCreated += r.created.length;
+        if (r.created.length === 0 && (r.remaining ?? 0) === 0) await redis.set(dryKey(c), '1', 'EX', 7 * 86400);
       } catch (err) {
         errors.push(`${c}: ${(err as Error).message}`);
       }
     }
-    if (!firstPending && config.COMPANY_LAND_PER_DAY > 0) {
-      const all = await rotation();
+    // The worldwide rotation always runs with what is left of today's budget. It used to run only once every first
+    // country had its 50, which never happened, so the job created nothing day after day (cp2, 28 Dec).
+    let budget = config.COMPANY_LAND_PER_DAY - firstCreated;
+    if (budget > 0) {
+      const all = (await rotation()).filter((c) => !runs.some((r) => r.country === c));
       const day = Math.floor((opts.now ?? new Date()).getTime() / 86400_000);
-      let budget = config.COMPANY_LAND_PER_DAY;
       for (let i = 0; i < Math.min(all.length, opts.maxCountries ?? 4) && budget > 0; i++) {
-        const c = all[(day + i) % all.length]!;
+        const c = all[(day * (opts.maxCountries ?? 4) + i) % all.length]!;
         try {
           const r = await processCountry(c, budget, { fetcher: opts.fetcher });
           budget -= r.created.length;
@@ -288,5 +339,5 @@ export async function runCompanyLand(opts: { fetcher?: typeof fetch; force?: boo
   }
   const created = runs.reduce((n, r) => n + r.created.length, 0);
   logger.info({ created, countries: runs.map((r) => `${r.country}:${r.created.length}`), errors }, 'company land run');
-  return { created, verified: runs.reduce((n, r) => n + r.verified, 0), runs: runs.map((r) => ({ ...r, skipped: r.skipped.slice(0, 20) })), errors };
+  return { created, verified: runs.reduce((n, r) => n + r.verified, 0), runs: runs.map((r) => ({ ...r, skippedTotal: r.skipped.length, skipped: r.skipped.slice(0, 20) })), errors };
 }

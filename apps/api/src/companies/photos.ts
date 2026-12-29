@@ -121,7 +121,9 @@ export async function backfillCompanyPhotos(opts: { apply: boolean; country?: st
   const rows = await db
     .select()
     .from(P)
-    .where(and(eq(P.kind, 'showcase'), inArray(P.status, ['active', 'hidden']), isNotNull(P.showcase), sql`${P.ownerUserId} is null and ${P.ownerOrgId} is null`, opts.country ? eq(P.countryCode, opts.country.toUpperCase()) : sql`true`))
+    // Company plots are stored with status 'showcase' (showcase/generator.ts); 'hidden' ones were taken down, so they
+    // are left alone. (30 Dec 2026: this matched 'active'/'hidden' only, so it found 0 of the ~397 plots on live.)
+    .where(and(eq(P.kind, 'showcase'), inArray(P.status, ['showcase', 'active']), isNotNull(P.showcase), sql`${P.ownerUserId} is null and ${P.ownerOrgId} is null`, opts.country ? eq(P.countryCode, opts.country.toUpperCase()) : sql`true`))
     .orderBy(P.createdAt)
     .limit(opts.limit ?? 5000);
   const out = { checked: 0, photo: 0, queued: 0, none: 0, keptChosenCover: 0, examples: [] as string[] };
@@ -139,6 +141,7 @@ export async function backfillCompanyPhotos(opts: { apply: boolean; country?: st
       const r: PhotoOutcome = photo ? 'photo' : config.COMPANY_LAND_EXTERNAL_ART ? 'queued' : 'none';
       out[r]++;
       if (photo && out.examples.length < 12) out.examples.push(`${plot.slug}: ${photo.file} (${photo.license})`);
+      opts.onProgress?.(`${(photo ? 'photo' : r).padEnd(6)} ${plot.slug}${photo ? ` (${photo.license})` : ''}`); // the dry run takes minutes: show it moving
       continue;
     }
     const r = await upgradeCompanyArt(plot, qid);

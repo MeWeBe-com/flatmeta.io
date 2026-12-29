@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import sharp from 'sharp';
 import { db, pool, schema } from '../src/db/client.js';
 import { closeRedis } from '../src/lib/redis.js';
@@ -76,10 +76,17 @@ describe('company photos (Y3.0)', () => {
     const slug = `northwind-${Date.now().toString(36)}`;
     const [plot] = await db
       .insert(schema.plots)
-      .values({ slug, title: 'Northwind', kind: 'showcase', status: 'active', ...rect, cellCount: 1, centerLat: 10, centerLng: -40, tier: 'O', countryCode: 'ZW', coverImageUrl: procedural.url, showcase: { brand: 'Northwind', website: 'https://northwind.example', sector: 'Finance', kind: 'company', city: 'Harare', useCase: '', highlights: [], imagePrompt: 'Generic finance scene for a FlatMeta plot: a calm marble hall. No text, no logos, no brand marks.', palette: [], motif: 'column', approved: true, source: 'wikidata', sourceId: 'Q4242' } })
+      .values({ slug, title: 'Northwind', kind: 'showcase', status: 'showcase', // as showcase/generator.ts stores them
+        ...rect, cellCount: 1, centerLat: 10, centerLng: -40, tier: 'O', countryCode: 'ZW', coverImageUrl: procedural.url, showcase: { brand: 'Northwind', website: 'https://northwind.example', sector: 'Finance', kind: 'company', city: 'Harare', useCase: '', highlights: [], imagePrompt: 'Generic finance scene for a FlatMeta plot: a calm marble hall. No text, no logos, no brand marks.', palette: [], motif: 'column', approved: true, source: 'wikidata', sourceId: 'Q4242' } })
       .returning();
+    // Like most plots on live: a curated company (no 'source'), with only the Wikidata id the logo backfill stored, and
+    // a taken-down one (status hidden) that must be left alone.
+    const base = (title: string, extra: Record<string, unknown>) => ({ slug: `${title.toLowerCase()}-${Date.now().toString(36)}`, title, kind: 'showcase', ...freeRect(), cellCount: 1, centerLat: 10, centerLng: -40, tier: 'O', countryCode: 'ZW', coverImageUrl: procedural.url, showcase: { brand: title, website: `https://${title.toLowerCase()}.example`, sector: 'Retail', kind: 'company', city: 'Harare', useCase: '', highlights: [], imagePrompt: '', palette: [], motif: 'bag', approved: true, ...extra } });
+    const [curated] = await db.insert(schema.plots).values({ ...base('Contoso', { wikidataId: 'Q4242' }), status: 'showcase' } as typeof schema.plots.$inferInsert).returning();
+    const [takenDown] = await db.insert(schema.plots).values({ ...base('Fabrikam', { source: 'wikidata', sourceId: 'Q4242' }), status: 'hidden' } as typeof schema.plots.$inferInsert).returning();
     const dry = await backfillCompanyPhotos({ apply: false, country: 'ZW' });
-    expect(dry.photo).toBeGreaterThanOrEqual(1);
+    expect(dry.checked).toBe(2); // the two reserved ones; the taken-down plot isn't touched
+    expect(dry.photo).toBe(2);
     expect((await db.select().from(schema.plots).where(eq(schema.plots.id, plot!.id)))[0]!.coverImageUrl).toBe(procedural.url);
 
     const done = await backfillCompanyPhotos({ apply: true, country: 'ZW' });
@@ -92,11 +99,13 @@ describe('company photos (Y3.0)', () => {
     // The plot page gets the credit (author, licence, file page), as CC BY requires.
     const view = JSON.parse((await app.inject({ url: `/v1/plots/${slug}` })).body);
     expect(view.plot.showcase.photo).toMatchObject({ license: 'CC BY-SA 4.0', author: 'Jane Photographer', sourceUrl: expect.stringContaining('Northwind') });
+    expect((await db.select().from(schema.plots).where(eq(schema.plots.id, curated!.id)))[0]!.showcase?.photo).toMatchObject({ file: 'Northwind Tower.jpg' });
+    expect((await db.select().from(schema.plots).where(eq(schema.plots.id, takenDown!.id)))[0]!.coverImageUrl).toBe(procedural.url);
     // A second run leaves it alone; a cover someone chose is never replaced.
     expect((await backfillCompanyPhotos({ apply: true, country: 'ZW' })).photo).toBe(0);
     setHop(null);
-    // The e2e stack shares this database: a made-up company must not show up on its /brands.
-    await db.delete(schema.plots).where(eq(schema.plots.id, plot!.id));
+    // The e2e stack shares this database: made-up companies must not show up on its /brands.
+    await db.delete(schema.plots).where(inArray(schema.plots.id, [plot!.id, curated!.id, takenDown!.id]));
   });
 
   it('the Google Flow prompt is specific to the company and its city, and asks for no logos or text', () => {
