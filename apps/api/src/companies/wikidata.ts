@@ -87,11 +87,11 @@ export function parseCompanies(json: { results: { bindings: Binding[] } }): Comp
 }
 
 /** Runs the query. A descriptive User-Agent is required by Wikidata's policy (no personal contact details). */
-export async function fetchCompanies(iso2: string, limit = 300, fetcher: typeof fetch = fetch): Promise<CompanyFact[]> {
+export async function fetchCompanies(iso2: string, limit = 300, fetcher: typeof fetch = fetch, minSitelinks = 10): Promise<CompanyFact[]> {
   // The public endpoint gives up after 60 s on big countries: if it does, ask again for the more notable ones only.
   let last = '';
-  for (const minSitelinks of [10, 25]) {
-    const url = `${config.WIKIDATA_SPARQL_URL}?query=${encodeURIComponent(companyQuery(iso2, limit, minSitelinks))}`;
+  for (const min of minSitelinks < 25 ? [minSitelinks, 25] : [minSitelinks]) {
+    const url = `${config.WIKIDATA_SPARQL_URL}?query=${encodeURIComponent(companyQuery(iso2, limit, min))}`;
     const res = await fetcher(url, {
       headers: { accept: 'application/sparql-results+json', 'user-agent': `FlatMetaBot/1.0 (+${config.APP_URL}/about/facts)` },
       signal: AbortSignal.timeout(90_000),
