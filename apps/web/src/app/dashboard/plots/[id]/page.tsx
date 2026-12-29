@@ -9,6 +9,7 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Eye, ImagePlus, Lightbulb, Megaphone, Rocket, Save, Sparkles, Store, Wand2, Link2, Palette, PartyPopper, Plus, Trash2, Zap } from 'lucide-react';
 import { ApiError, api, patch, post, upload } from '@/lib/api';
+import { rewardsSince } from '@/lib/game-catchup';
 import { usd } from '@/lib/format';
 import type { BusinessInfo, GameResult, Link as PlotLink, Plot, Progress } from '@/lib/types';
 import { useGame, useSession } from '@/components/providers';
@@ -60,9 +61,34 @@ function Editor() {
     setBusiness(p.business ?? {});
   };
   useEffect(() => {
-    api<{ plot: Plot }>(`/plots/${id}`).then((r) => hydrate(r.plot)).catch((e) => setError(e instanceof ApiError ? e.message : 'Could not load plot'));
+    const loaded = api<{ plot: Plot }>(`/plots/${id}`);
+    loaded.then((r) => hydrate(r.plot)).catch((e) => setError(e instanceof ApiError ? e.message : 'Could not load plot'));
     api<Progress>('/me/progress').then(setProgress).catch(() => undefined);
     if (params.get('checkout') === 'success' || welcome) confetti();
+    // 29 Dec audit: paid land is granted by the payment webhook, so show the XP and badges it earned here (the free
+    // claim shows them straight away). The webhook can lag: look a few times, and only once per plot.
+    let stop = false;
+    const seenKey = `fm-celebrated-${id}`;
+    const already = (() => { try { return sessionStorage.getItem(seenKey) === '1'; } catch { return false; } })();
+    if (params.get('checkout') === 'success' && !already) {
+      void (async () => {
+        // Only what this purchase earned: since the plot was reserved for checkout (not an earlier claim's badges).
+        const since = Date.parse((await loaded.catch(() => null))?.plot.createdAt ?? '') || Date.now() - 5 * 60_000;
+        for (let i = 0; i < 5 && !stop; i++) {
+          const p = await api<Progress>('/me/progress').catch(() => null);
+          const g = p && rewardsSince(p, since);
+          if (g) {
+            handleGame(g);
+            try { sessionStorage.setItem(seenKey, '1'); } catch { /* storage blocked */ }
+            return;
+          }
+          await new Promise((r) => setTimeout(r, 2000));
+        }
+      })();
+    }
+    return () => {
+      stop = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 

@@ -4,11 +4,17 @@ import { PageShell } from '@/components/site-chrome';
 import { Breadcrumbs, withSocial } from '@/lib/seo';
 import { serverApi } from '@/lib/server-api';
 import Link from 'next/link';
-import type { PlotOfTheDayPick } from '@/components/world/plot-of-the-day';
 import type { Country } from '@/lib/types';
 import { LeaderboardClient } from './leaderboard-client';
 
 export const metadata: Metadata = withSocial({ title: 'Leaderboards', description: 'The top explorers, landholders and most-loved plots on FlatMeta, by week, all time and by country.', alternates: { canonical: '/leaderboards' } });
+
+/** Y3.0: today's Plot of the Day (GET /v1/game/plot-of-the-day). The home page keeps its live look (29 Dec), so it shows here. */
+export interface PlotOfTheDayPick {
+  day: string;
+  score: number;
+  plot: { id: string; slug: string; title: string; thumbUrl: string | null; coverImageUrl: string | null; countryCode: string | null; centerLat: number; centerLng: number; ownerUsername: string | null };
+}
 
 type WeeklyTop = { week: string; rows: { rank: number; xp: number; user: { id: string; username: string; displayName: string; level: number } | null }[] };
 

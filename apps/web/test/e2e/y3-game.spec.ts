@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 /** Y3.0 (owner: "more gamified, like the original brief"): Plot of the Day on the map and /leaderboards. */
 test.skip(({ isMobile }) => !!isMobile, 'desktop run');
 
-test('a loved plot becomes Plot of the Day: the map and /leaderboards show it', async ({ page, browser }, info) => {
+test('a loved plot becomes Plot of the Day: /leaderboards shows it', async ({ page, browser }, info) => {
   test.setTimeout(120_000);
   const signIn = async (req: typeof page.request, email: string) => {
     const { devCode } = (await (await req.post('/api/v1/auth/request-code', { data: { email } })).json()) as { devCode?: string };
@@ -41,7 +41,7 @@ test('a loved plot becomes Plot of the Day: the map and /leaderboards show it', 
     }, { timeout: 90_000, intervals: [5000, 15_000, 30_000] })
     .toContain(found.title!);
 
-  await page.addInitScript(() => localStorage.setItem('fm-tour-done', '1'));
+  // The home page keeps its live look (29 Dec): no Plot of the Day card on the map.
   await page.goto('/');
-  await expect(page.getByTestId('plot-of-the-day')).toContainText(found.title!, { timeout: 30_000 });
+  await expect(page.getByTestId('plot-of-the-day')).toHaveCount(0);
 });

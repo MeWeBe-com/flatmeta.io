@@ -145,3 +145,41 @@ export async function rewardWeeklyTop10(now = new Date()) {
   if (rows.length) await publishActivity({ kind: 'weekly_top10', actorUserId: rows[0]!.userId, payload: { week, winners: rows.map((r) => r.username) } });
   return { week, rewarded: rows.length };
 }
+
+/**
+ * Trendsetter ("Have a plot in the top 10 of its country"): it was a special badge nothing ever unlocked. Every hour
+ * (with the Plot of the Day job), the owners of each country's ten most-liked public plots get it (once).
+ */
+export async function rewardTrendsetters(): Promise<{ owners: number }> {
+  const P = schema.plots;
+  const U = schema.users;
+  const rows = await db
+    .select({ userId: P.ownerUserId, country: P.countryCode })
+    .from(P)
+    .innerJoin(U, eq(U.id, P.ownerUserId))
+    .where(and(eq(P.status, 'active'), sql`${P.publishedAt} is not null`, sql`${P.likesCount} > 0`, sql`${P.countryCode} is not null`, inArray(P.kind, ['standard', 'homestead', 'landmark']), eq(P.moderationStatus, 'ok'), isNull(U.bannedAt), sql`not ${internalUserSql(U)}`))
+    .orderBy(P.countryCode, desc(P.likesCount), P.publishedAt);
+  const perCountry = new Map<string, number>();
+  const owners = new Set<string>();
+  for (const r of rows) {
+    const n = (perCountry.get(r.country!) ?? 0) + 1;
+    perCountry.set(r.country!, n);
+    if (n <= 10 && r.userId) owners.add(r.userId);
+  }
+  const have = owners.size ? new Set((await db.select({ u: schema.userAchievements.userId }).from(schema.userAchievements).where(and(eq(schema.userAchievements.key, 'trendsetter'), inArray(schema.userAchievements.userId, [...owners])))).map((r) => r.u)) : new Set<string>();
+  let n = 0;
+  for (const id of owners) {
+    if (have.has(id)) continue;
+    await unlock(id, 'trendsetter').catch(() => undefined);
+    n++;
+  }
+  return { owners: n };
+}
+
+/** The hourly game job: today's Plot of the Day (if not picked yet) and new Trendsetters. */
+export async function hourlyGame() {
+  const pick = await plotOfTheDay();
+  const trend = await rewardTrendsetters();
+  return { plotOfTheDay: pick?.plot.slug ?? null, trendsetters: trend.owners };
+}
+

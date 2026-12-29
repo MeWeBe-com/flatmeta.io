@@ -268,7 +268,14 @@ export async function afterClaim(plot: Plot, actorUserId: string | null): Promis
   const results: (GameResult | null)[] = [];
   results.push(await recordAction(actorUserId, 'claim_plot', { ref: plot.id, countryCode: plot.countryCode }));
   await rewardReferral(actorUserId).catch(() => undefined); // G11: first land of an invited friend
+  // Homesteader: your first plot used your free first square (a one-square Homestead, or a bigger first plot whose
+  // first square was free; Y3.0). Fires once: unlock() is idempotent.
   if (plot.kind === 'homestead') results.push(await unlock(actorUserId, 'homesteader'));
+  else if (plot.ownerUserId === actorUserId && !plot.ownerOrgId) {
+    const [me] = await db.select({ used: schema.users.homesteadUsed }).from(schema.users).where(eq(schema.users.id, actorUserId));
+    const [mine] = await db.select({ n: count() }).from(schema.plots).where(and(eq(schema.plots.ownerUserId, actorUserId), eq(schema.plots.status, 'active')));
+    if (me?.used && (mine?.n ?? 0) === 1) results.push(await unlock(actorUserId, 'homesteader'));
+  }
   if (plot.countryCode) {
     const [first] = await db
       .select({ n: count() })

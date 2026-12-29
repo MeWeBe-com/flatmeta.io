@@ -4,7 +4,9 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { db, pool, schema } from '../src/db/client.js';
 import { closeRedis, key, redis } from '../src/lib/redis.js';
 import { dayKey } from '../src/game/dates.js';
-import { lastWeek, plotOfTheDay, POTD_XP, rewardWeeklyTop10, weeklyTop, WEEKLY_TOP10_XP } from '../src/game/picks.js';
+import { hourlyGame, lastWeek, plotOfTheDay, POTD_XP, rewardTrendsetters, rewardWeeklyTop10, weeklyTop, WEEKLY_TOP10_XP } from '../src/game/picks.js';
+import { addDays, liveStreak } from '../src/game/dates.js';
+import { JOBS } from '../src/jobs/maintenance.js';
 import type { App } from '../src/app.js';
 import { freeRect, getApp, login } from './helpers.js';
 
@@ -14,7 +16,10 @@ beforeAll(async () => {
   app = await getApp();
 });
 const made: string[] = [];
+const fakeXpUsers: string[] = [];
 afterAll(async () => {
+  // ...nor players with 5,000,000 XP on its leaderboards.
+  if (fakeXpUsers.length) await db.delete(schema.xpEvents).where(and(inArray(schema.xpEvents.userId, fakeXpUsers), eq(schema.xpEvents.amount, 5_000_000)));
   // The e2e stack shares this database: don't leave a plot with 900,000 visits (and no image files) to win there.
   if (made.length) await db.delete(schema.plotVisitDays).where(inArray(schema.plotVisitDays.plotId, made));
   await redis.del(key('game', 'potd', dayKey()));
@@ -69,6 +74,7 @@ describe('Weekly Top 10', () => {
     const star = await login();
     const qa = await login(`flatmeta-qa-${randomUUID().slice(0, 8)}@euploading.com`);
     const admin = await login(undefined, 'admin');
+    fakeXpUsers.push(star.user.id, qa.user.id, admin.user.id);
     for (const u of [star, qa, admin]) await db.insert(schema.xpEvents).values({ userId: u.user.id, kind: 'visit_plot', amount: 5_000_000, ref: randomUUID(), day: from });
     const top = await weeklyTop(now);
     expect(top[0]!.userId).toBe(star.user.id);
@@ -111,5 +117,47 @@ describe('decorating your land earns XP', () => {
     const staffBefore = await xpOf(staff.user.id);
     expect((await edit(ids[0]!, staff.headers)).statusCode).toBe(200);
     expect(await xpOf(staff.user.id)).toBe(staffBefore);
+  });
+});
+
+describe('29 Dec audit: badges that could never be earned, streak resets, scheduled jobs', () => {
+  it('Trendsetter: owners of a country\'s ten most-liked public plots get it (it was never unlocked anywhere)', async () => {
+    const { owner, plot } = await publishedPlot();
+    // Most-liked in its country by far.
+    await db.update(schema.plots).set({ likesCount: 1_000_000, countryCode: 'PT' }).where(eq(schema.plots.id, plot.id)); // ocean test plots have no country
+    await rewardTrendsetters();
+    expect(await badges(owner.user.id)).toContain('trendsetter');
+    const again = await rewardTrendsetters();
+    expect(again.owners).toBe(0); // nobody new
+    await db.update(schema.plots).set({ likesCount: 0 }).where(eq(schema.plots.id, plot.id));
+  });
+
+  it('Homesteader: also when the first plot is a paid 2×2 whose first square was free (Y3.0)', async () => {
+    const { headers, user } = await login();
+    const res = json(await app.inject({ method: 'POST', url: '/v1/plots/claim', headers, payload: { rect: freeRect(2, 2), title: 'Bigger first' } }));
+    const session = new URL(res.checkoutUrl).searchParams.get('session');
+    expect(json(await app.inject({ method: 'POST', url: '/v1/billing/mock/complete', headers, payload: { session } })).status).toBe('paid');
+    expect(await badges(user.id)).toEqual(expect.arrayContaining(['homesteader', 'first-flag']));
+  });
+
+  it('a missed day shows the streak as broken (0) until the next check-in starts a new one', async () => {
+    const today = '2026-12-29';
+    expect(liveStreak(5, today, today)).toBe(5);
+    expect(liveStreak(5, addDays(today, -1), today)).toBe(5); // can still keep it going today
+    expect(liveStreak(5, addDays(today, -2), today)).toBe(0);
+    expect(liveStreak(5, null, today)).toBe(0);
+    const u = await login();
+    await db.update(schema.users).set({ streak: 9, lastCheckin: addDays(new Date().toISOString().slice(0, 10), -3) }).where(eq(schema.users.id, u.user.id));
+    expect(json(await app.inject({ url: '/v1/me/progress', headers: u.headers })).streak).toBe(0);
+    const ci = json(await app.inject({ method: 'POST', url: '/v1/me/checkin', headers: u.headers }));
+    expect([ci.checkedIn, ci.streak]).toEqual([true, 1]);
+  });
+
+  it('the worker schedules the game jobs (hourly Plot of the Day + Trendsetters, Monday Top 10)', async () => {
+    expect(JOBS['plot-of-the-day']).toMatchObject({ pattern: '3 * * * *' });
+    expect(JOBS['weekly-top10']).toMatchObject({ pattern: '9 0 * * 1' });
+    const r = await JOBS['plot-of-the-day']!.run();
+    expect(r).toHaveProperty('trendsetters');
+    expect(await hourlyGame()).toHaveProperty('plotOfTheDay');
   });
 });

@@ -10,7 +10,7 @@ import { aiCreditsStatus } from '../lib/users.js';
 import { resolveStart } from '../lib/start-location.js';
 import { handleBlocked, resolveHandle } from '../services/handles.js';
 import { ACHIEVEMENTS } from '../game/achievements.js';
-import { addDays, dayKey } from '../game/dates.js';
+import { addDays, dayKey, liveStreak } from '../game/dates.js';
 import { claimQuest, ensureQuests, recordAction } from '../game/engine.js';
 import { FRAMES, levelProgress } from '../game/levels.js';
 import { currentQuests } from '../game/quests.js';
@@ -54,7 +54,7 @@ export async function progressFor(userId: string) {
   const recentXp = await db.select().from(schema.xpEvents).where(eq(schema.xpEvents.userId, userId)).orderBy(desc(schema.xpEvents.createdAt)).limit(20);
   return {
     ...levelProgress(user.xp),
-    streak: user.streak,
+    streak: liveStreak(user.streak, user.lastCheckin),
     checkedInToday: user.lastCheckin === dayKey(),
     quests,
     achievements: ACHIEVEMENTS.map((a) => ({

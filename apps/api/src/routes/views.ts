@@ -1,4 +1,5 @@
 import { forbidden } from '../lib/errors.js';
+import { liveStreak } from '../game/dates.js';
 import { sectorLabel } from '../lib/sector.js';
 import { contentModifiedAt, isIndexable } from '../lib/visibility.js';
 import { visibleLogo } from '../companies/logos.js';
@@ -41,7 +42,7 @@ export const privateUser = (u: User) => ({
   ...publicUser(u),
   email: u.email,
   role: u.role,
-  streak: u.streak,
+  streak: liveStreak(u.streak, u.lastCheckin),
   lastCheckin: u.lastCheckin,
   homesteadUsed: u.homesteadUsed,
   hasPassword: !!u.passwordHash,
