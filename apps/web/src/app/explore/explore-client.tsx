@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Search } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -54,6 +54,10 @@ export function ExploreClient({ initial, countries, page = 1 }: { initial: Plot[
   // 30 Dec 2026: the list reloads when a tab, filter or search changes, never when only ?page= changes (Load more
   // writes it with replaceState, and that must not reset the list).
   const filterKey = `${tab}|${country}|${category}|${params.get('q') ?? ''}`;
+  const currentKey = useRef(filterKey);
+  useEffect(() => {
+    currentKey.current = filterKey;
+  }, [filterKey]);
   const query = (cursor: number, limit = PER_BATCH) => {
     const t = TABS.find((x) => x.key === tab) ?? TABS[0]!;
     const parts = [t.q, `limit=${limit}`, `cursor=${cursor}`];
@@ -119,9 +123,12 @@ export function ExploreClient({ initial, countries, page = 1 }: { initial: Plot[
   const more = async () => {
     if (next === null || loadingMore) return;
     setLoadingMore(true);
+    const asked = filterKey;
     try {
       const from = next;
       const r = await api<{ plots: Plot[]; nextCursor: number | null }>(query(from));
+      // The tab or a filter changed while this batch was on its way: it belongs to the old list, drop it.
+      if (currentKey.current !== asked) return;
       setPlots((p) => [...p, ...r.plots]);
       setNext(r.nextCursor);
       // The default list keeps its place in the URL (?page=N, the same pages search engines see), without a reload.

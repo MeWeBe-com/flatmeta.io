@@ -65,9 +65,10 @@ test('every tab and category starts again at the first batch, and Load more work
     await page.getByRole('button', { name: tab, exact: true }).click();
     await expect(page.getByRole('button', { name: tab, exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(page).not.toHaveURL(/page=/); // a new tab starts at the first batch
+    // The new tab's first batch replaces the old list (which stays on screen until it arrives).
+    await expect.poll(() => cards(page).count(), { timeout: 20_000, message: tab }).toBeLessThanOrEqual(24);
     await page.waitForLoadState('networkidle').catch(() => undefined);
     const n = await cards(page).count();
-    expect(n, tab).toBeLessThanOrEqual(24);
     const more = page.getByTestId('explore-load-more');
     if (await more.isVisible().catch(() => false)) {
       await more.click();
@@ -82,8 +83,7 @@ test('every tab and category starts again at the first batch, and Load more work
   await chip.click();
   await expect(chip).toHaveAttribute('aria-pressed', 'true');
   await expect(page).toHaveURL(/category=culture/);
-  await page.waitForLoadState('networkidle').catch(() => undefined);
-  expect(await cards(page).count()).toBeLessThanOrEqual(24);
+  await expect.poll(() => cards(page).count(), { timeout: 20_000 }).toBeLessThanOrEqual(24);
   await chip.click();
   await expect(chip).toHaveAttribute('aria-pressed', 'false');
 });
