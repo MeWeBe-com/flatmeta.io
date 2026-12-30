@@ -45,7 +45,7 @@ export default function BillingPage() {
           {!PAID_CHECKOUT && !plus && <ComingSoon compact text="Plus is coming soon." />}
           <div className="flex gap-2">
             {!plus && PAID_CHECKOUT && <button className="btn-primary" disabled={!!busy} onClick={() => void go('plus', () => post('/billing/checkout', { plan: 'plus', interval: 'year' }))}>{busy === 'plus' && <Spinner />} Get Plus · $48/yr</button>}
-            {(PAID_CHECKOUT || plus) && <button className="btn-ghost" disabled={!!busy} onClick={() => void go('portal', () => post('/billing/portal', {}))}><CreditCard size={16} /> Manage payment methods</button>}
+            {(PAID_CHECKOUT || plus) && <button className="btn-ghost" disabled={!!busy} onClick={() => void go('portal', () => post('/billing/portal', {}))}><CreditCard size={16} /> Manage or cancel plan</button>}
           </div>
         </div>
         <div className="surface p-6 space-y-3">

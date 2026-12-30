@@ -114,7 +114,7 @@ export function checkoutTerms(mode: 'payment' | 'subscription', interval?: Inter
   const seller = `Sold by ${config.COMPANY_NAME} (${config.COMPANY_COUNTRY}), which runs ${config.APP_NAME}.`;
   const renewal =
     mode === 'subscription'
-      ? `Your plan renews automatically every ${interval === 'year' ? 'year' : 'month'} at the same price until you cancel. Cancel any time in Billing; it ends at the end of the period you paid for.`
+      ? `Your plan renews automatically every ${interval === 'year' ? 'year' : 'month'} at the same price until you cancel. Cancel any time in Billing; it ends at the end of the period you paid for. You can cancel within 14 days of subscribing for a refund, minus what you used if you asked to start at once.`
       : 'This is a one-off payment. Nothing renews.';
   // VAT-WORDING.md (7 Dec 2026): the standard sentence while MeWeBe Limited is not VAT-registered.
   const vat = 'The price shown is the price you pay. MeWeBe Limited is not registered for VAT, so no VAT is added.';

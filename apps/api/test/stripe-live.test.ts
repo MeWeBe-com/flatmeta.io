@@ -188,6 +188,15 @@ describe('checkout and portal', () => {
     expect(args.custom_text.submit.message).not.toContain('evil');
     expect(billing.checkoutTerms('subscription', 'month')).toMatch(/every month/);
   });
+
+  it('30 Dec (UK subscription rules): the Subscribe line states the 14-day cancellation right; one-off payments do not', () => {
+    for (const interval of ['month', 'year'] as const) {
+      const line = billing.checkoutTerms('subscription', interval);
+      expect(line).toContain('You can cancel within 14 days of subscribing for a refund, minus what you used if you asked to start at once.');
+      expect(line.length).toBeLessThanOrEqual(1200); // Stripe's limit for custom_text.submit.message
+    }
+    expect(billing.checkoutTerms('payment')).not.toMatch(/14 days/);
+  });
 });
 
 describe('webhooks', () => {
