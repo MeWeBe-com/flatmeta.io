@@ -99,7 +99,7 @@ export function PricingClient({ data }: { data: Plans }) {
           const highlight = p.key === 'business';
           return (
             <div key={p.key} id={p.key} className={clsx('surface p-6 flex flex-col relative scroll-mt-24', highlight && 'border-[var(--color-teal)] shadow-[var(--shadow-teal)]')}>
-              {highlight && <span className="chip chip-teal absolute -top-3 left-6 bg-[var(--color-night)]">Most popular</span>}
+              {/* 30 Dec 2026 (UK subscription contract rules from 1 Jan 2027): no "Most popular" label on any plan. */}
               <div className="text-sm muted">{p.for}</div>
               <h3 className="text-2xl font-bold mt-1">{p.name}</h3>
               <div className="mt-4 flex items-end gap-1">

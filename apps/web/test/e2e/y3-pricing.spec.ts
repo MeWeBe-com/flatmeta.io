@@ -42,3 +42,10 @@ test('no public page still states the old land prices', async ({ request }) => {
     expect(body, path).not.toMatch(/up to 2×2|up to 4 (cells|squares) outside|priced per cell by zone|first plot is free|Free Homestead|10% off land/);
   }
 });
+
+test('30 Dec: no plan carries a "Most popular" label (UK subscription contract rules)', async ({ page, request }) => {
+  expect(await (await request.get('/pricing')).text()).not.toMatch(/most popular/i);
+  await page.goto('/pricing');
+  await expect(page.getByRole('heading', { name: 'Business', exact: true })).toBeVisible();
+  await expect(page.getByText(/most popular/i)).toHaveCount(0);
+});
