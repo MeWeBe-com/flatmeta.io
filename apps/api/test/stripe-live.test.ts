@@ -16,6 +16,7 @@ let app: App;
 let h: typeof import('./helpers.js');
 let dbm: typeof import('../src/db/client.js');
 let billing: typeof import('../src/services/billing.js');
+let outbox: (typeof import('../src/lib/mail.js'))['outbox'];
 let cfg: typeof import('../src/config.js');
 
 const signer = new Stripe('sk_test_dummy_for_live_readiness');
@@ -51,6 +52,7 @@ beforeAll(async () => {
   h = await import('./helpers.js');
   dbm = await import('../src/db/client.js');
   billing = await import('../src/services/billing.js');
+  outbox = (await import('../src/lib/mail.js')).outbox;
   cfg = await import('../src/config.js');
   app = await h.getApp();
   billing.setStripeClientForTests(fake as unknown as Partial<Stripe>);
@@ -126,7 +128,7 @@ describe('checkout and portal', () => {
     expect(session.subscription_data.metadata.venture).toBe('flatmeta');
     const line = full.custom_text.submit.message;
     expect(line).toMatch(/^Sold by .+, which runs FlatMeta\./);
-    expect(line).toMatch(/renews automatically every year .* until you cancel/);
+    expect(line).toContain('$48 every year (the same as $4 a month). Renews automatically each year until you cancel. The least you will pay is $48.');
     expect(line).toMatch(/\/legal\/terms\)/);
     expect(line.length).toBeLessThanOrEqual(1200);
     // VAT-WORDING.md: MeWeBe Limited is not VAT-registered; the standard sentence, and Stripe adds no tax.
@@ -189,13 +191,24 @@ describe('checkout and portal', () => {
     expect(billing.checkoutTerms('subscription', 'month')).toMatch(/every month/);
   });
 
-  it('30 Dec (UK subscription rules): the Subscribe line states the 14-day cancellation right; one-off payments do not', () => {
-    for (const interval of ['month', 'year'] as const) {
-      const line = billing.checkoutTerms('subscription', interval);
-      expect(line).toContain('You can cancel within 14 days of subscribing for a refund, minus what you used if you asked to start at once.');
-      expect(line.length).toBeLessThanOrEqual(1200); // Stripe's limit for custom_text.submit.message
-    }
+  it('31 Dec (UK subscription rules): the Subscribe line carries Aku\'s wording for the plan and period; one-off payments do not', () => {
+    const year = billing.checkoutTerms('subscription', 'year', 'plus');
+    expect(year).toContain('$48 every year (the same as $4 a month). Renews automatically each year until you cancel. The least you will pay is $48. Cancel online any time in Settings > Plan and billing (Manage or cancel plan). You have 14 days from the start, and again after each yearly renewal, to cancel for a full refund. We email you twice before each renewal.');
+    const month = billing.checkoutTerms('subscription', 'month', 'plus');
+    expect(month).toContain('$5 every month. Renews automatically each month until you cancel. Cancel online any time. You have 14 days to cancel for a full refund. We remind you about every six months.');
+    expect(billing.checkoutTerms('subscription', 'month', 'business')).toContain('$29 every month.');
+    for (const plan of ['plus', 'business', 'brand'] as const) for (const i of ['month', 'year'] as const) expect(billing.checkoutTerms('subscription', i, plan).length).toBeLessThanOrEqual(1200);
     expect(billing.checkoutTerms('payment')).not.toMatch(/14 days/);
+  });
+
+  it('31 Dec: the 14-day full-refund window is from the start, and for yearly plans from each renewal', () => {
+    const now = new Date('2027-03-10T12:00:00Z');
+    const d = (iso: string) => new Date(iso);
+    expect(billing.inRefundWindow({ interval: 'month', startedAt: d('2027-03-01T00:00:00Z'), currentPeriodEnd: d('2027-04-01T00:00:00Z') }, now)).toBe(true);
+    expect(billing.inRefundWindow({ interval: 'month', startedAt: d('2027-01-01T00:00:00Z'), currentPeriodEnd: d('2027-04-01T00:00:00Z') }, now)).toBe(false);
+    // Yearly plan started in 2026, renewed on 1 March 2027 (the period now ends 1 March 2028): inside the renewal window.
+    expect(billing.inRefundWindow({ interval: 'year', startedAt: d('2026-03-01T00:00:00Z'), currentPeriodEnd: d('2028-03-01T00:00:00Z') }, now)).toBe(true);
+    expect(billing.inRefundWindow({ interval: 'year', startedAt: d('2026-01-01T00:00:00Z'), currentPeriodEnd: d('2028-01-01T00:00:00Z') }, now)).toBe(false);
   });
 });
 
@@ -261,6 +274,41 @@ describe('webhooks', () => {
     expect(row).toMatchObject({ plan: 'plus', interval: 'year', cancelAtPeriodEnd: true, status: 'active' });
     await webhook('customer.subscription.deleted', subscription(id, { userId: u.user.id, metaPlan: 'plus', lookupKey: 'flatmeta_plus_year', status: 'canceled' }))();
     expect(await plan()).toBe('free');
+  });
+
+  it('31 Dec (UK subscription rules): the key terms by email after payment, and a written confirmation with the end date when cancelled', async () => {
+    const u = await h.login();
+    const admin = await h.login(undefined, 'admin');
+    const mails = (type: string) => outbox.filter((m) => m.to === u.user.email && m.type === type);
+    const id = `sub_mail_${Date.now()}`;
+    await webhook('customer.subscription.created', subscription(id, { userId: u.user.id, metaPlan: 'plus', lookupKey: 'flatmeta_plus_year' }))();
+    await webhook('customer.subscription.updated', subscription(id, { userId: u.user.id, metaPlan: 'plus', lookupKey: 'flatmeta_plus_year' }))();
+    expect(mails('subscription_started')).toHaveLength(1);
+    const started = mails('subscription_started')[0]!;
+    expect(started.text).toContain('$48 every year (the same as $4 a month).');
+    expect(started.text).toContain('We email you twice before each renewal.');
+    expect(mails('subscription_cancelled')).toHaveLength(0);
+    // Cancelled online in the portal (at the end of the period), then Stripe deletes it at that end: one confirmation.
+    await webhook('customer.subscription.updated', subscription(id, { userId: u.user.id, metaPlan: 'plus', lookupKey: 'flatmeta_plus_year', cancelAtPeriodEnd: true }))();
+    await webhook('customer.subscription.updated', subscription(id, { userId: u.user.id, metaPlan: 'plus', lookupKey: 'flatmeta_plus_year', cancelAtPeriodEnd: true }))();
+    expect(mails('subscription_cancelled')).toHaveLength(1);
+    const cancelled = mails('subscription_cancelled')[0]!;
+    const ends = new Date(Date.now() + 30 * 86400_000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    expect(cancelled.text).toContain(`It stays active until ${ends}, and it will not renew.`);
+    expect(cancelled.text).toContain('You cancelled within 14 days, so you get a full refund.');
+    expect(outbox.some((m) => m.to === admin.user.email && m.type === 'admin_refund_due')).toBe(true);
+    await webhook('customer.subscription.deleted', subscription(id, { userId: u.user.id, metaPlan: 'plus', lookupKey: 'flatmeta_plus_year', status: 'canceled', cancelAtPeriodEnd: true }))();
+    expect(mails('subscription_cancelled')).toHaveLength(1);
+  });
+
+  it('31 Dec: a subscription cancelled at once (deleted without cancel-at-period-end) is confirmed as ended', async () => {
+    const u = await h.login();
+    const id = `sub_now_${Date.now()}`;
+    await webhook('customer.subscription.created', subscription(id, { userId: u.user.id, metaPlan: 'plus', lookupKey: 'flatmeta_plus_month' }))();
+    await webhook('customer.subscription.deleted', subscription(id, { userId: u.user.id, metaPlan: 'plus', lookupKey: 'flatmeta_plus_month', status: 'canceled' }))();
+    const mail = outbox.filter((m) => m.to === u.user.email && m.type === 'subscription_cancelled');
+    expect(mail).toHaveLength(1);
+    expect(mail[0]!.text).toMatch(/plan is cancelled and ended on \d{1,2} \w+ \d{4}\./);
   });
 
   it('an organisation upgraded from Business to Brand in the portal gets Brand', async () => {

@@ -36,7 +36,7 @@ export default function BillingPage() {
   const plus = me.user?.plan === 'plus';
   return (
     <div className="space-y-8">
-      <SectionTitle>Billing</SectionTitle>
+      <SectionTitle>Plan and billing</SectionTitle>
       <div className="grid md:grid-cols-2 gap-4">
         <div className="surface p-6 space-y-3">
           <div className="text-sm muted">Personal plan</div>

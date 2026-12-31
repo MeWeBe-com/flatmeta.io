@@ -7,9 +7,10 @@ import { db, schema } from '../db/client.js';
 import type { Order, OrderItem, User } from '../db/schema.js';
 import { HttpError, badRequest, comingSoon } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
-import { emailUser, quietly, templates } from '../email/index.js';
+import { emailAdmins, emailUser, quietly, templates } from '../email/index.js';
 import { key, redis } from '../lib/redis.js';
 import { SUBSCRIPTION_PRICES, UPGRADES, type UpgradeKind } from '../lib/pricing.js';
+import { subscriptionTerms } from '@flatmeta/shared';
 import { notify, publishActivity } from '../game/activity.js';
 import { recordAction, unlock } from '../game/engine.js';
 import { activatePlot, afterClaim, createPlot, ensureCover, releasePlot } from './plots.js';
@@ -109,12 +110,14 @@ export function otherVenture(meta: Record<string, string> | null | undefined): b
  * 0021: the line under the Pay / Subscribe button on BOTH Checkout pages: who sells, whether it renews, and the terms.
  * Fixed wording from config only; never anything a visitor typed (plot names, organisation names).
  */
-export function checkoutTerms(mode: 'payment' | 'subscription', interval?: Interval): string {
+export function checkoutTerms(mode: 'payment' | 'subscription', interval?: Interval, plan: PlanName = 'plus'): string {
   const site = publicSiteUrl();
   const seller = `Sold by ${config.COMPANY_NAME} (${config.COMPANY_COUNTRY}), which runs ${config.APP_NAME}.`;
+  // UK subscription rules (31 Dec 2026, Aku's wording): the plan's key terms, the same words as /pricing, the Upgrade
+  // to Plus dialog and the email after payment (packages/shared/src/subscription.ts).
   const renewal =
     mode === 'subscription'
-      ? `Your plan renews automatically every ${interval === 'year' ? 'year' : 'month'} at the same price until you cancel. Cancel any time in Billing; it ends at the end of the period you paid for. You can cancel within 14 days of subscribing for a refund, minus what you used if you asked to start at once.`
+      ? subscriptionTerms(interval === 'year' ? 'year' : 'month', SUBSCRIPTION_PRICES[plan][interval === 'year' ? 'year' : 'month'])
       : 'This is a one-off payment. Nothing renews.';
   // VAT-WORDING.md (7 Dec 2026): the standard sentence while MeWeBe Limited is not VAT-registered.
   const vat = 'The price shown is the price you pay. MeWeBe Limited is not registered for VAT, so no VAT is added.';
@@ -251,7 +254,7 @@ export async function createSubscriptionCheckout(user: User, plan: PlanName, int
     line_items: [{ price, quantity: 1 }],
     metadata: meta,
     subscription_data: { metadata: meta },
-    custom_text: { submit: { message: checkoutTerms('subscription', interval) } },
+    custom_text: { submit: { message: checkoutTerms('subscription', interval, plan) } },
     allow_promotion_codes: true,
     automatic_tax: { enabled: config.STRIPE_AUTOMATIC_TAX },
     success_url: web(successPath),
@@ -416,7 +419,10 @@ export async function upsertSubscription(input: {
   currentPeriodEnd: Date | null;
   cancelAtPeriodEnd: boolean;
 }) {
-  const [before] = await db.select({ status: schema.subscriptions.status }).from(schema.subscriptions).where(eq(schema.subscriptions.stripeSubscriptionId, input.stripeSubscriptionId));
+  const [before] = await db
+    .select({ status: schema.subscriptions.status, cancelAtPeriodEnd: schema.subscriptions.cancelAtPeriodEnd, createdAt: schema.subscriptions.createdAt })
+    .from(schema.subscriptions)
+    .where(eq(schema.subscriptions.stripeSubscriptionId, input.stripeSubscriptionId));
   await db
     .insert(schema.subscriptions)
     .values(input)
@@ -427,6 +433,11 @@ export async function upsertSubscription(input: {
   await applyPlan(input.userId, input.orgId);
   // Email audit (3 Dec 2026): a Plus, Business or Brand subscription that just went past_due gets the "update your
   // card" email, even when Stripe's invoice.payment_failed event is missed or arrives later.
+  // UK subscription rules (31 Dec 2026): the key terms in writing after payment, and a written confirmation (with the
+  // end date) when the plan is cancelled online. Each once per subscription, whichever webhook arrives first.
+  if (!before && input.userId && (input.status === 'active' || input.status === 'trialing')) await sendSubscriptionStartedEmail({ ...input, userId: input.userId });
+  const becameCancelled = (input.cancelAtPeriodEnd && !before?.cancelAtPeriodEnd) || (input.status === 'canceled' && before?.status !== 'canceled' && !before?.cancelAtPeriodEnd);
+  if (before && becameCancelled && input.userId) await sendSubscriptionCancelledEmail({ ...input, userId: input.userId, startedAt: before.createdAt });
   if (input.status === 'past_due' && before?.status !== 'past_due' && input.userId) {
     await sendPaymentFailedEmail({ ...input, userId: input.userId });
   }
@@ -450,6 +461,45 @@ export async function mockSubscribe(id: string, user: User) {
     currentPeriodEnd: new Date(Date.now() + (interval === 'year' ? 365 : 30) * 86400_000),
     cancelAtPeriodEnd: false,
   });
+}
+
+const DAY = 86400_000;
+const once = async (k: string, days: number) => {
+  try {
+    return (await redis.set(k, '1', 'EX', days * 86400, 'NX')) === 'OK';
+  } catch {
+    return true; // Redis down: send anyway; the email's idempotency key still stops a double send within 24 h
+  }
+};
+const managePathFor = (orgId: string | null) => (orgId ? '/dashboard/orgs' : '/dashboard/billing');
+
+export async function sendSubscriptionStartedEmail(sub: { stripeSubscriptionId: string; plan: PlanName; interval: Interval; userId: string; orgId: string | null }) {
+  if (!(await once(key('sub-started-email', sub.stripeSubscriptionId), 400))) return false;
+  const price = SUBSCRIPTION_PRICES[sub.plan]?.[sub.interval];
+  if (price === undefined) return false;
+  await quietly(emailUser(sub.userId, templates.subscriptionStarted(sub.plan, sub.interval, price, managePathFor(sub.orgId)), { idempotencyKey: `sub-started-${sub.stripeSubscriptionId}` }));
+  return true;
+}
+
+/** Within 14 days of the start, or (yearly plans) of the latest renewal: Aku's wording promises a full refund then. */
+export function inRefundWindow(sub: { interval: Interval; currentPeriodEnd: Date | null; startedAt: Date | null }, now = new Date()): boolean {
+  const within = (d: Date | null) => !!d && now.getTime() - d.getTime() >= 0 && now.getTime() - d.getTime() <= 14 * DAY;
+  if (within(sub.startedAt)) return true;
+  if (sub.interval !== 'year' || !sub.currentPeriodEnd) return false;
+  const renewed = new Date(sub.currentPeriodEnd);
+  renewed.setUTCFullYear(renewed.getUTCFullYear() - 1);
+  return within(renewed);
+}
+
+export async function sendSubscriptionCancelledEmail(sub: { stripeSubscriptionId: string; plan: PlanName; interval: Interval; status: string; userId: string; orgId: string | null; currentPeriodEnd: Date | null; startedAt: Date | null }) {
+  const ended = sub.status === 'canceled' || !sub.currentPeriodEnd || sub.currentPeriodEnd.getTime() <= Date.now();
+  const endDate = ended ? new Date() : sub.currentPeriodEnd!;
+  const endsOn = endDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  if (!(await once(key('sub-cancelled-email', sub.stripeSubscriptionId, endDate.toISOString().slice(0, 10)), 60))) return false;
+  const refundDue = inRefundWindow(sub);
+  await quietly(emailUser(sub.userId, templates.subscriptionCancelled(sub.plan, endsOn, ended, refundDue, managePathFor(sub.orgId)), { idempotencyKey: `sub-cancelled-${sub.stripeSubscriptionId}` }));
+  if (refundDue) await quietly(emailAdmins(templates.adminRefundDue(sub.plan)));
+  return true;
 }
 
 /**

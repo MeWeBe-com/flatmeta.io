@@ -47,6 +47,14 @@ export default function SettingsPage() {
   return (
     <div className="space-y-8 max-w-3xl">
       <SectionTitle>Settings</SectionTitle>
+      {/* UK subscription rules (31 Dec 2026): "Cancel online any time in Settings > Plan and billing". */}
+      <section className="surface p-6 flex flex-wrap items-center gap-3" aria-label="Plan and billing">
+        <div className="flex-1 min-w-0">
+          <h2 className="font-semibold">Plan and billing</h2>
+          <p className="text-sm muted">See your plan, change your card, or cancel online.</p>
+        </div>
+        <Link href="/dashboard/billing" className="btn-ghost min-h-11">Manage or cancel plan</Link>
+      </section>
 
       <section className="surface p-6 space-y-5">
         <h2 className="font-bold flex items-center gap-2"><User size={16} /> Profile and look</h2>

@@ -86,7 +86,7 @@ export function faqItems(o: { claimFree: boolean }): { q: string; a: string }[] 
     },
     {
       q: 'Can I cancel?',
-      a: 'Yes, any time from Dashboard → Billing (the customer portal). You keep the plan until the end of the period you paid for. Land you bought stays yours.',
+      a: 'Yes, online any time in Settings → Plan and billing → Manage or cancel plan. You keep the plan until the end of the period you paid for, and land you bought stays yours. You have 14 days from the start (and, on yearly plans, from each yearly renewal) to cancel for a full refund.',
     },
     {
       q: 'Can I get a refund?',

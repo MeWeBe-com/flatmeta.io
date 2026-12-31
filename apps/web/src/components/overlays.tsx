@@ -3,6 +3,7 @@ import { useAiDesigns } from '@/lib/features';
 
 import Link from 'next/link';
 import { clearReferral, signupSource, storedReferral } from '@/lib/referral';
+import { subscriptionTerms } from '@flatmeta/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Mail, Sparkles, CheckCircle2, AlertTriangle, Info } from 'lucide-react';
 import { ApiError, post } from '@/lib/api';
@@ -339,6 +340,8 @@ function UpgradeDialog() {
                 </button>
               ))}
             </div>
+            {/* UK subscription rules (31 Dec 2026): the key terms before payment, in the same words as checkout. */}
+            <p className="text-xs muted" data-testid="plus-terms">{subscriptionTerms(period, period === 'year' ? 4800 : 500)}</p>
             <button className="btn-primary w-full" disabled={busy} onClick={() => void goPlus()}>{busy ? <Spinner /> : <Sparkles size={16} />} Upgrade to Plus</button>
           </>
         ) : (

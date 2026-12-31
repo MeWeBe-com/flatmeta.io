@@ -12,7 +12,7 @@ const NAV = [
   { href: '/dashboard/plots', label: 'My plots', icon: Map },
   { href: '/dashboard/progress', label: 'Quests & badges', icon: Award },
   { href: '/dashboard/orgs', label: 'Organisations', icon: Building2 },
-  { href: '/dashboard/billing', label: 'Billing', icon: CreditCard },
+  { href: '/dashboard/billing', label: 'Plan and billing', icon: CreditCard },
   { href: '/dashboard/developers', label: 'Developers', icon: Code2 },
   { href: '/dashboard/settings', label: 'Settings', icon: Settings },
 ];

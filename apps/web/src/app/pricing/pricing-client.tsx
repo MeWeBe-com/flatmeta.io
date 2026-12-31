@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { Check } from 'lucide-react';
 import { ApiError, post } from '@/lib/api';
 import { usd } from '@/lib/format';
+import { subscriptionTerms } from '@flatmeta/shared';
 import { LAND_EXAMPLES, LAND_PRICE_LINE, landTotalCents } from '@/lib/land-price';
 import { useAfterSignIn, useGame, useSession } from '@/components/providers';
 import { Spinner, clsx } from '@/components/ui';
@@ -118,9 +119,13 @@ export function PricingClient({ data }: { data: Plans }) {
               ) : !PAID_CHECKOUT ? (
                 <ComingSoon compact className="mt-6" text={`${p.name} isn’t open yet. Everything free works today.`} />
               ) : (
-                <button className={clsx('mt-6 whitespace-normal text-center h-auto min-h-11 py-2', highlight ? 'btn-primary' : 'btn-ghost')} disabled={busy === p.key} onClick={() => void subscribe(p.key, p.org)}>
+                <>
+                {/* UK subscription rules (31 Dec 2026): the key terms before payment, in the same words as checkout. */}
+                <p className="mt-6 text-xs muted" data-testid="plan-terms">{subscriptionTerms(yearly ? 'year' : 'month', yearly ? p.year : p.month)}</p>
+                <button className={clsx('mt-4 whitespace-normal text-center h-auto min-h-11 py-2', highlight ? 'btn-primary' : 'btn-ghost')} disabled={busy === p.key} onClick={() => void subscribe(p.key, p.org)}>
                   {busy === p.key && <Spinner />} {p.org ? `Get ${p.name} for my organisation` : `Get ${p.name}`}
                 </button>
+                </>
               )}
             </div>
           );
