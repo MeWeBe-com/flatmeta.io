@@ -44,9 +44,9 @@ export function describeNotification(n: Pick<AppNotification, 'kind' | 'payload'
     case 'sold': return `${s(p.title)} sold on the marketplace`;
     case 'purchased': return `${s(p.title)} is yours`;
     case 'payout': return 'Your payout is on its way';
-    case 'payout_failed': return 'A payout failed. Check your payout details in Billing.';
+    case 'payout_failed': return 'A payout failed. Check your payout details in Plan and billing.';
     case 'refund': return s(p.reason) || 'You have been refunded';
-    case 'payment_failed': return `Payment failed for your ${s(p.plan)} plan. Update your card in Billing.`;
+    case 'payment_failed': return `Payment failed for your ${s(p.plan)} plan. Update your card in Plan and billing.`;
     case 'referral_bonus': return p.role === 'referrer' ? `Your friend claimed land: you both got ${s(p.cells)} free squares` : `Welcome gift: ${s(p.cells)} bonus squares for joining with an invite`;
     case 'open_house': return `Open house starting: ${s(p.title)} at ${s(p.plotTitle)}`;
     case 'plot_of_the_day': return `${s(p.title)} is today’s Plot of the Day! +${s(p.xp)} XP`;

@@ -1,4 +1,5 @@
 import { config, paidCheckout } from '../config.js';
+import { subscriptionTerms } from '@flatmeta/shared';
 
 /** One free-land rule everywhere: with paid checkout on, $1 a square with the first square free (pricing.ts, Y3.0);
  * before payments open, the FREE_LAND_CELLS allowance. Matches /pricing and the terms. Fixed wording only. */
@@ -20,6 +21,9 @@ export type EmailType =
   | 'payout_sent'
   | 'payout_failed'
   | 'payment_failed'
+  | 'subscription_started'
+  | 'subscription_cancelled'
+  | 'admin_refund_due'
   | 'claim_approved'
   | 'claim_rejected'
   | 'landmark_ready'
@@ -138,6 +142,32 @@ export const templates = {
     });
   },
 
+  // UK subscription rules (31 Dec 2026): the key terms again after payment, in the words shown before it.
+  subscriptionStarted: (plan: string, interval: 'month' | 'year', priceCents: number, managePath: string) => {
+    const name = PLAN_LABELS[plan] ?? 'paid';
+    return render('subscription_started', `Your ${config.APP_NAME} ${name} plan has started`, {
+      title: `Welcome to ${name}`,
+      paragraphs: [`Thank you. Your ${config.APP_NAME} ${name} plan is active. These are its terms:`, subscriptionTerms(interval, priceCents), 'You can find these terms, and cancel online, on the Plan and billing page.'],
+      button: { label: 'Manage or cancel plan', path: managePath },
+      footnote: `Sold by ${config.COMPANY_NAME} (${config.COMPANY_COUNTRY}). Keep this email as your record of the plan.`,
+    });
+  },
+
+  // GOV.UK guidance: confirm an online cancellation in writing, with the date the plan ends.
+  subscriptionCancelled: (plan: string, endsOn: string, ended: boolean, refundDue: boolean, managePath: string) => {
+    const name = PLAN_LABELS[plan] ?? 'paid';
+    return render('subscription_cancelled', `Your ${config.APP_NAME} ${name} plan is cancelled`, {
+      title: 'Your cancellation is confirmed',
+      paragraphs: [
+        ended ? `Your ${config.APP_NAME} ${name} plan is cancelled and ended on ${endsOn}.` : `Your ${config.APP_NAME} ${name} plan is cancelled. It stays active until ${endsOn}, and it will not renew.`,
+        refundDue
+          ? 'You cancelled within 14 days, so you get a full refund. It goes back to the card you paid with within 14 days.'
+          : 'You will not be charged again for this plan.',
+      ],
+      button: { label: 'Plan and billing', path: managePath },
+    });
+  },
+
   payoutSent: (amountCents: number) =>
     render('payout_sent', `Payout of ${money(amountCents)} is on its way`, {
       title: 'Payout sent',
@@ -198,6 +228,14 @@ export const templates = {
       title: 'A showcase removal was requested',
       paragraphs: ['Someone asked us to remove a showcase plot. Their name, address and message are on the requests page. Please handle it within 48 hours.'],
       button: { label: 'Review requests', path: '/admin/claims' },
+    }),
+
+  // A subscriber cancelled inside the 14-day window: someone refunds the latest payment in Stripe (not automatic yet).
+  adminRefundDue: (plan: string) =>
+    render('admin_refund_due', `[Admin] Refund due: a ${PLAN_LABELS[plan] ?? 'paid'} subscriber cancelled within 14 days`, {
+      title: 'A full refund is due',
+      paragraphs: [`A ${PLAN_LABELS[plan] ?? 'paid'} subscriber cancelled within 14 days of the start or of a yearly renewal. We told them they get a full refund within 14 days. Please refund their latest payment in Stripe (Payments → the payment → Refund).`],
+      button: { label: 'Open the orders page', path: '/admin/orders' },
     }),
 
   adminCompanyDigest: (day: string, lines: { added: string[]; claims: string[]; removals: string[] }) =>

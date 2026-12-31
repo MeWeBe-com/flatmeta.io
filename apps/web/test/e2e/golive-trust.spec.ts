@@ -17,7 +17,7 @@ test('pricing and business: real counts, how it works, FAQ (with FAQPage JSON-LD
     const faq = page.getByTestId('faq');
     await expect(faq.locator('details')).toHaveCount(6);
     await faq.getByText('Can I cancel?').click();
-    await expect(faq.getByText(/any time from Dashboard → Billing/)).toBeVisible();
+    await expect(faq.getByText(/online any time in Settings → Plan and billing → Manage or cancel plan/)).toBeVisible(); // 31 Dec 2026 (UK subscription rules)
     await expect(page.getByTestId('payment-trust')).toContainText(/Cancel any time/);
     await expect(page.getByTestId('payment-trust').getByRole('link', { name: /@/ })).toHaveAttribute('href', /^mailto:/);
     const ld = (await page.locator('script[type="application/ld+json"]').allTextContents()).map((t) => JSON.parse(t));

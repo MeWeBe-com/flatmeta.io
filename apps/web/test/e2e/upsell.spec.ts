@@ -23,6 +23,11 @@ test('paywall → Plus checkout → back on the same page, upgraded', async ({ p
   if (await dialog.getByText(/coming soon/i).isVisible()) return; // a build with payments off: nothing to buy yet
   await expect(dialog.getByRole('radio', { name: /\$48 a year/ })).toHaveAttribute('aria-checked', 'true');
   await expect(dialog.getByText(/off land/i)).toHaveCount(0); // 30 Dec 2026: Plus has no land discount since Y3.0
+  // 31 Dec 2026 (UK subscription rules): the key terms of the period chosen, before the Upgrade button.
+  await expect(dialog.getByTestId('plus-terms')).toContainText('$48 every year (the same as $4 a month).');
+  await dialog.getByRole('radio', { name: /\$5 a month/ }).click();
+  await expect(dialog.getByTestId('plus-terms')).toContainText('$5 every month. Renews automatically each month until you cancel.');
+  await dialog.getByRole('radio', { name: /\$48 a year/ }).click();
   await dialog.getByRole('button', { name: 'Upgrade to Plus' }).click();
   // Test-mode checkout page, then back to the editor.
   await page.getByRole('button', { name: /pay \(test\)|subscribe|confirm/i }).first().click();
