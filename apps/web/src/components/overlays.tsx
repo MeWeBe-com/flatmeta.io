@@ -330,7 +330,6 @@ function UpgradeDialog() {
             <ul className="text-sm space-y-1">
               <li>✓ Custom HTML and JavaScript on your plots</li>
               <li>✓ 10 plots, 30 {aiDesigns ? 'AI' : 'template'} designs a month, premium frames</li>
-              <li>✓ 10% off land</li>
             </ul>
             <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Billing period">
               {(['year', 'month'] as const).map((i) => (
