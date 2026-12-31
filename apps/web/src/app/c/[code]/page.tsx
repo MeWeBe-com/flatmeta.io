@@ -87,7 +87,7 @@ export default async function CountryPage({ params }: Params) {
                   <span className="w-6 text-center font-display font-bold muted">{r.rank}</span>
                   <Avatar name={r.user!.displayName} url={r.user!.avatarUrl} size={32} level={r.user!.level} />
                   <Link href={`/u/${r.user!.username}`} className="font-semibold">{r.user!.displayName}</Link>
-                  <span className="ml-auto text-sm muted">{r.score} cells</span>
+                  <span className="ml-auto text-sm muted">{r.score} {r.score === 1 ? 'cell' : 'cells'}</span>
                 </li>
               ))}
             </ol>

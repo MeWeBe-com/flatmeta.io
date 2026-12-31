@@ -201,7 +201,7 @@ export function ClaimPanel({
           <div className="flex items-center gap-3">
             <div className="flex-1 min-w-0">
               <div className="text-sm font-semibold">
-                {quote ? `${quote.width}×${quote.height} · ${t('claim.cells', { count: quote.cells })}` : `${selection.maxGx - selection.minGx + 1}×${selection.maxGy - selection.minGy + 1}`}
+                {quote ? `${quote.width}×${quote.height} · ${t(quote.cells === 1 ? 'claim.cell' : 'claim.cells', { count: quote.cells })}` : `${selection.maxGx - selection.minGx + 1}×${selection.maxGy - selection.minGy + 1}`}
                 {quote && <span className="ml-2">{flag(quote.countryCode)}</span>}
               </div>
               {quote && (

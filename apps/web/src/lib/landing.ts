@@ -102,10 +102,10 @@ export const FOR_PAGES: Landing[] = [
   // Site fixes 14 Dec 2026: a gift idea built only from what the free plot does today. No gift checkout and no transfer.
   {
     slug: 'gifts',
-    title: 'A free Christmas gift: a place on the map',
+    title: 'A free gift: a place on the map',
     description: 'Claim a small plot at a place that matters to someone, write them a message and send the link. Free, made on your phone, with nothing to post.',
     chip: 'For gifts',
-    h1: 'Give someone a place on the map this Christmas',
+    h1: 'Give someone a place on the map',
     intro: 'Where you first met, the street they grew up on, the café you always go back to: claim a small plot there on a map of the real world, add a message and links, and send them the page. Your first square is free and needs no card.',
     points: [
       { title: 'Pick the place', body: 'Zoom from the globe down to the street. Each account’s first square is free, anywhere on the map. A bigger plot is $1 for each extra square.' },
