@@ -50,7 +50,7 @@ export function plotMetaDescription(p: Plot) {
   const lead = (p.tagline ?? firstSentence(p.descriptionMd)).replace(/[.!?\s]+$/, '');
   const where = placeOf(p);
   const kind = KIND_LABEL[p.kind] ?? 'Plot';
-  const facts = [`${kind} land${where ? ` in ${where}` : ''}`, `${p.cellCount} cells`, p.owner?.handle ? `owned by @${p.owner.handle}` : ''].filter(Boolean).join(' · ');
+  const facts = [`${kind} land${where ? ` in ${where}` : ''}`, `${p.cellCount} ${p.cellCount === 1 ? 'cell' : 'cells'}`, p.owner?.handle ? `owned by @${p.owner.handle}` : ''].filter(Boolean).join(' · ');
   let text = `${name} on FlatMeta${lead ? `: ${lead}` : ''}. ${facts}.`;
   if (text.length < 140) text += ' Visit it on the shared world map, explore the area and say hello.';
   if (text.length < 140) text += ' Claim land next to it.';

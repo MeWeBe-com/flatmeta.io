@@ -54,6 +54,7 @@
     "freeExplain": "Your first square is free. After that, land is $1 a square.",
     "price": "{price} one-time",
     "cells": "{count} cells",
+    "cell": "{count} cell",
     "taken": "Some cells are taken",
     "claimFree": "Claim for free",
     "buy": "Buy for {price}",

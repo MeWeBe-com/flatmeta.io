@@ -31,6 +31,8 @@ describe('internal accounts', () => {
     expect(isInternalAccount({ email: 'someone@gmail.com', role: 'admin' })).toBe(true);
     expect(isInternalAccount({ email: 'someone@gmail.com', role: 'user' })).toBe(false);
     expect(isInternalAccount({ email: 'qa-fan@notmewebe.com' })).toBe(false);
+    expect(isInternalAccount({ email: 'Someone+QA@gmail.com' })).toBe(true);
+    expect(isInternalAccount({ email: 'someone+qatar@gmail.com' })).toBe(false);
   });
 
   it('their activity stays out of /v1/world/activity and is not broadcast; a customer\'s still shows', async () => {

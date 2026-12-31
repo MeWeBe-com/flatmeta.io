@@ -71,6 +71,16 @@ export interface Place {
   bbox?: [number, number, number, number];
 }
 
+/**
+ * One line per place. The city list and the geocoder both know most towns, and the geocoder can return a town twice, as
+ * the town and as its council area: "Manchester" showed three times. Same name and country within about 20 km is one place.
+ */
+export function dropRepeats(places: Place[]): Place[] {
+  const same = (a: Place, b: Place) =>
+    a.name.toLowerCase() === b.name.toLowerCase() && a.countryCode === b.countryCode && Math.abs(a.lat - b.lat) < 0.2 && Math.abs(a.lng - b.lng) < 0.3;
+  return places.filter((p, i) => !places.slice(0, i).some((earlier) => same(earlier, p)));
+}
+
 /** Geocodes a place name: featured cities and countries first, then the Photon-compatible geocoder (cached). */
 export async function geocode(q: string, limit = 5): Promise<Place[]> {
   const term = q.trim().toLowerCase();
@@ -85,7 +95,7 @@ export async function geocode(q: string, limit = 5): Promise<Place[]> {
   const cacheKey = key('geo', term);
   try {
     const cached = await redis.get(cacheKey);
-    if (cached) return [...local, ...(JSON.parse(cached) as Place[])].slice(0, limit);
+    if (cached) return dropRepeats([...local, ...(JSON.parse(cached) as Place[])]).slice(0, limit);
     const url = `${config.GEOCODER_URL}?q=${encodeURIComponent(q)}&limit=${limit}&lang=en`;
     const res = await fetch(url, { headers: { 'user-agent': config.GEOCODER_USER_AGENT }, signal: AbortSignal.timeout(4000) });
     if (!res.ok) return local;
@@ -104,7 +114,7 @@ export async function geocode(q: string, limit = 5): Promise<Place[]> {
       };
     });
     await redis.set(cacheKey, JSON.stringify(places), 'EX', 60 * 60 * 24 * 7);
-    return [...local, ...places].slice(0, limit);
+    return dropRepeats([...local, ...places]).slice(0, limit);
   } catch (err) {
     logger.warn({ err: (err as Error).message }, 'Geocoder failed');
     return local;

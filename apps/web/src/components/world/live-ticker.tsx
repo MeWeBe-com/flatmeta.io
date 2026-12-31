@@ -11,7 +11,7 @@ export function describeActivity(a: Activity): string {
   const what = a.payload.title ?? 'a plot';
   switch (a.kind) {
     case 'plot_claimed':
-      return `${who} claimed ${what}${a.payload.cells ? ` (${a.payload.cells} cells)` : ''}`;
+      return `${who} claimed ${what}${a.payload.cells ? ` (${a.payload.cells} ${a.payload.cells === 1 ? 'cell' : 'cells'})` : ''}`;
     case 'plot_published':
       return `${who} opened ${what}`;
     case 'landmark_claimed':
