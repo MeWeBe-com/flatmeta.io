@@ -13,8 +13,8 @@ type Props = { searchParams: Promise<{ page?: string }> };
 const pageOf = (p?: string) => Math.max(1, Math.min(500, Math.floor(Number(p)) || 1));
 
 /**
- * S4: /explore is paginated for search engines: ?page=N lists the next 24 trending plots, with plain Previous / Next
- * links and its own canonical URL. Sorting, filters and search stay in the page (they all share /explore's canonical).
+ * S4: /explore is paginated for search engines: ?page=N lists the next 24 trending plots, with rel=prev/next and plain
+ * (hidden) links and its own canonical URL; people see only Load more (30 Dec 2026). Sorting, filters and search stay in the page (they all share /explore's canonical).
  */
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const page = pageOf((await searchParams).page);
@@ -50,11 +50,14 @@ export default async function ExplorePage({ searchParams }: Props) {
         <Suspense>
           <ExploreClient initial={plots?.plots ?? []} countries={countries?.countries ?? []} page={page} />
         </Suspense>
+        {/* 30 Dec 2026: people page with Load more only. Search engines still reach every page: rel=prev/next in the
+            head (React puts <link> there) and plain links in the HTML, hidden from people (the `hidden` attribute). */}
+        {page > 1 && <link rel="prev" href={page === 2 ? '/explore' : `/explore?page=${page - 1}`} />}
+        {hasMore && <link rel="next" href={`/explore?page=${page + 1}`} />}
         {(page > 1 || hasMore) && (
-          <nav className="flex items-center justify-center gap-3" aria-label="Pages">
-            {page > 1 && <Link className="btn-ghost" rel="prev" href={page === 2 ? '/explore' : `/explore?page=${page - 1}`}>Previous</Link>}
-            <span className="text-sm muted">Page {page}</span>
-            {hasMore && <Link className="btn-ghost" rel="next" href={`/explore?page=${page + 1}`}>Next</Link>}
+          <nav hidden aria-label="Pages" data-testid="explore-crawl-links">
+            {page > 1 && <a rel="prev" href={page === 2 ? '/explore' : `/explore?page=${page - 1}`}>Previous page</a>}
+            {hasMore && <a rel="next" href={`/explore?page=${page + 1}`}>Next page</a>}
           </nav>
         )}
       </div>
