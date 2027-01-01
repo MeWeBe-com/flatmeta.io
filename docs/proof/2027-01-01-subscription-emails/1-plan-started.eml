@@ -1,0 +1,78 @@
+X-Flatmeta-Type: subscription_started
+From: FlatMeta <noreply@flatmeta.io>
+To: proof-buyer@example.test
+Reply-To: support@flatmeta.io
+Subject: Your FlatMeta Plus plan has started
+Message-ID: <2c4921d0-6ff1-6ecc-9d90-9d25fd03b810@flatmeta.io>
+Date: Fri, 01 Jan 2027 07:56:51 +0000
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+ boundary="--_NmP-8f0ace6276a433d2-Part_1"
+
+----_NmP-8f0ace6276a433d2-Part_1
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Welcome to Plus
+
+Thank you. Your FlatMeta Plus plan is active. These are =
+its terms:
+
+$48 every year (the same as $4 a month). Renews automatically =
+each year until you cancel. The least you will pay is $48. Cancel online =
+any time in Settings > Plan and billing (Manage or cancel plan). You have =
+14 days from the start, and again after each yearly renewal, to cancel for =
+a full refund. We email you twice before each renewal.
+
+You can find these terms, and cancel online, on the Plan and billing page.
+
+Manage or cancel plan: http://localhost:8080/dashboard/billing
+
+Sold by MeWeBe (United Kingdom). Keep this email as your record of the plan=
+.
+
+FlatMeta =C2=B7 http://localhost:8080
+----_NmP-8f0ace6276a433d2-Part_1
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<!doctype html><html><head><meta charset=3D"utf-8"><meta name=3D"viewport" =
+content=3D"width=3Ddevice-width,initial-scale=3D1"><title>Your FlatMeta =
+Plus plan has started</title></head>
+<body style=3D"margin:0;background:#0B=
+1020;font-family:Inter,Segoe UI,Arial,sans-serif;color:#E8ECF8">
+<table role=3D"presentation" width=3D"100%" cellpadding=3D"0" =
+cellspacing=3D"0"><tr><td align=3D"center" style=3D"padding:40px 16px">
+<table role=3D"presentation" width=3D"480" cellpadding=3D"0" =
+cellspacing=3D"0" style=3D"max-width:480px;width:100%;background:#141B33;bo=
+rder-radius:20px;padding:32px">
+<tr><td style=3D"font-size:20px;font-weight=
+:700;color:#2DE2C4">=E2=97=86 FlatMeta</td></tr>
+<tr><td =
+style=3D"padding-top:16px;font-size:18px;font-weight:600;color:#FFFFFF">Wel=
+come to Plus</td></tr>
+<tr><td style=3D"padding-top:12px;font-size:15px;lin=
+e-height:1.6;color:#C9D1EA">Thank you. Your FlatMeta Plus plan is active. =
+These are its terms:</td></tr>
+<tr><td style=3D"padding-top:12px;font-size:=
+15px;line-height:1.6;color:#C9D1EA">$48 every year (the same as $4 a month)=
+. Renews automatically each year until you cancel. The least you will pay =
+is $48. Cancel online any time in Settings &gt; Plan and billing (Manage or=
+ cancel plan). You have 14 days from the start, and again after each yearly=
+ renewal, to cancel for a full refund. We email you twice before each =
+renewal.</td></tr>
+<tr><td style=3D"padding-top:12px;font-size:15px;line-he=
+ight:1.6;color:#C9D1EA">You can find these terms, and cancel online, on the=
+ Plan and billing page.</td></tr>
+
+<tr><td style=3D"padding-top:22px"><a =
+href=3D"http://localhost:8080/dashboard/billing" style=3D"display:inline-bl=
+ock;background:#2DE2C4;color:#0B1020;font-weight:700;text-decoration:none;p=
+adding:12px 20px;border-radius:999px">Manage or cancel plan</a></td></tr>
+<tr><td style=3D"padding-top:20px;font-size:12px;line-height:1.=
+5;color:#7C86A8">Sold by MeWeBe (United Kingdom). Keep this email as your =
+record of the plan.</td></tr>
+</table><p style=3D"font-size:12px;color:#7C8=
+6A8">FlatMeta =C2=B7 the world map you can own a piece =
+of</p></td></tr></table></body></html>
+----_NmP-8f0ace6276a433d2-Part_1--

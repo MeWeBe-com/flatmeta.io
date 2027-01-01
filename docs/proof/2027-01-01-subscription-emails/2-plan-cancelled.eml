@@ -1,0 +1,64 @@
+X-Flatmeta-Type: subscription_cancelled
+From: FlatMeta <noreply@flatmeta.io>
+To: proof-buyer@example.test
+Reply-To: support@flatmeta.io
+Subject: Your FlatMeta Plus plan is cancelled
+Message-ID: <122bd3fc-3b5d-637f-7ee9-c43639b668dc@flatmeta.io>
+Date: Fri, 01 Jan 2027 07:56:53 +0000
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+ boundary="--_NmP-6480e6b2e839cfbc-Part_1"
+
+----_NmP-6480e6b2e839cfbc-Part_1
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Your cancellation is confirmed
+
+Your FlatMeta Plus plan is cancelled. It =
+stays active until 1 January 2028, and it will not renew.
+
+You cancelled within 14 days, so you get a full refund. It goes back to the=
+ card you paid with within 14 days.
+
+Plan and billing: =
+http://localhost:8080/dashboard/billing
+
+FlatMeta =C2=B7 =
+http://localhost:8080
+----_NmP-6480e6b2e839cfbc-Part_1
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<!doctype html><html><head><meta charset=3D"utf-8"><meta name=3D"viewport" =
+content=3D"width=3Ddevice-width,initial-scale=3D1"><title>Your FlatMeta =
+Plus plan is cancelled</title></head>
+<body style=3D"margin:0;background:#0=
+B1020;font-family:Inter,Segoe UI,Arial,sans-serif;color:#E8ECF8">
+<table role=3D"presentation" width=3D"100%" cellpadding=3D"0" =
+cellspacing=3D"0"><tr><td align=3D"center" style=3D"padding:40px 16px">
+<table role=3D"presentation" width=3D"480" cellpadding=3D"0" =
+cellspacing=3D"0" style=3D"max-width:480px;width:100%;background:#141B33;bo=
+rder-radius:20px;padding:32px">
+<tr><td style=3D"font-size:20px;font-weight=
+:700;color:#2DE2C4">=E2=97=86 FlatMeta</td></tr>
+<tr><td =
+style=3D"padding-top:16px;font-size:18px;font-weight:600;color:#FFFFFF">You=
+r cancellation is confirmed</td></tr>
+<tr><td style=3D"padding-top:12px;fon=
+t-size:15px;line-height:1.6;color:#C9D1EA">Your FlatMeta Plus plan is =
+cancelled. It stays active until 1 January 2028, and it will not renew.=
+</td></tr>
+<tr><td style=3D"padding-top:12px;font-size:15px;line-height:1.=
+6;color:#C9D1EA">You cancelled within 14 days, so you get a full refund. It=
+ goes back to the card you paid with within 14 days.</td></tr>
+
+<tr><td style=3D"padding-top:22px"><a href=3D"http://localhost:8080/dashboa=
+rd/billing" style=3D"display:inline-block;background:#2DE2C4;color:#0B1020;=
+font-weight:700;text-decoration:none;padding:12px 20px;border-radius:999px"=
+>Plan and billing</a></td></tr>
+
+</table><p style=3D"font-size:12px;color:#=
+7C86A8">FlatMeta =C2=B7 the world map you can own a piece =
+of</p></td></tr></table></body></html>
+----_NmP-6480e6b2e839cfbc-Part_1--
